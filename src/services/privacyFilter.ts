@@ -119,7 +119,7 @@ export function extractYouTubeVideoId(input: string): string | null {
       const id = url.pathname.slice(1).split('/')[0];
       return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
     }
-    if (host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com')) {
+    if (host.includes('youtube.com') || host.includes('youtube-nocookie.com')) {
       const v = url.searchParams.get('v');
       if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
       const parts = url.pathname.split('/').filter(Boolean);

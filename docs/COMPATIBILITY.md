@@ -4,19 +4,19 @@ JTube prioritizes transparency about what browser security models, static hostin
 
 ## Feature Compatibility Matrix
 
-| Capability | YouTube IFrame (Default) | YouTube via Healthy Piped Audio Stream |
-| --- | --- | --- |
-| Real Media Playback | Fully Supported (embeddable videos) | Fully Supported |
-| Persistent Playback Across JTube Pages | Fully Supported (root-docked IFrame) | Fully Supported |
-| True Audio-Only Bandwidth Reduction | Unsupported (YouTube embeds require video iframe) | Fully Supported (`<audio>`) |
-| Web Audio 10-Band EQ & Spectrum Analyzer | Unsupported (cross-origin iframe sandbox) | Partially Supported (depends on CORS headers of stream node) |
-| Background Playback (App Switched / Minimized) | Partially Supported (Desktop OK; mobile browsers often pause hidden iframes unless PiP/OS permits) | Fully Supported (`<audio>`) |
-| Media Session Lock-Screen / Headset Controls | Partially Supported (OS-dependent when iframe holds focus) | Fully Supported |
-| Picture-in-Picture (PiP) | JTube Floating Mini-Player + native player controls | JTube Floating Mini-Player |
-| Offline Playback | Unsupported (third-party streams are never cached by SW) | Unsupported (third-party streams are never cached by SW) |
-| Lyrics.ovh plain lyrics / imported LRC | Provider-dependent / manual sync | Provider-dependent / manual sync |
-| Installable PWA (Win / macOS / Linux / Android / ChromeOS) | Fully Supported | Fully Supported |
-| Installable PWA (iOS / iPadOS) | Fully Supported via Safari | Fully Supported via Safari |
+| Capability | Audius / Internet Archive / Local Files | YouTube IFrame (Default) | YouTube via Healthy Piped Audio Stream |
+| --- | --- | --- | --- |
+| Real Media Playback | Fully Supported | Fully Supported (embeddable videos) | Fully Supported |
+| Persistent Playback Across JTube Pages | Fully Supported | Fully Supported (root-docked IFrame) | Fully Supported |
+| True Audio-Only Bandwidth Reduction | Fully Supported (`<audio>`) | Unsupported (YouTube embeds require video iframe) | Fully Supported (`<audio>`) |
+| Web Audio 10-Band EQ & Spectrum Analyzer | Fully Supported | Unsupported (cross-origin iframe sandbox) | Partially Supported (depends on CORS headers of stream node) |
+| Background Playback (App Switched / Minimized) | Fully Supported (Desktop & Android; iOS Safari allows `<audio>` background) | Partially Supported (Desktop OK; mobile browsers often pause hidden iframes unless PiP/OS permits) | Fully Supported (`<audio>`) |
+| Media Session Lock-Screen / Headset Controls | Fully Supported | Partially Supported (OS-dependent when iframe holds focus) | Fully Supported |
+| Picture-in-Picture (PiP) | Fully Supported (`<video>`) + JTube Floating Player | JTube Floating Mini-Player + native player controls | JTube Floating Mini-Player |
+| Offline Playback | Fully Supported for Local Files; Metadata/Playlists cached offline | Unsupported (third-party streams are never cached by SW) | Unsupported (third-party streams are never cached by SW) |
+| Synced Lyrics (LRCLIB) & Artist Bios | Fully Supported | Fully Supported | Fully Supported |
+| Installable PWA (Win / macOS / Linux / Android / ChromeOS) | Fully Supported | Fully Supported | Fully Supported |
+| Installable PWA (iOS / iPadOS) | Fully Supported via Safari "Add to Home Screen" | Fully Supported via Safari | Fully Supported via Safari |
 
 ## Architectural Notes on Limitations
 

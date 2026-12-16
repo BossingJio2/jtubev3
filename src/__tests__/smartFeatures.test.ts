@@ -11,9 +11,8 @@ import type { HistoryEntry, MediaItem, Playlist } from '../types/media';
 
 const makeItem = (id: string, title: string, artist: string, genre = 'Electronic', duration = 200): MediaItem => ({
   id,
-  provider: 'youtube',
-  providerId: id.padEnd(11, 'x'),
-  youtubeId: id.padEnd(11, 'x'),
+  provider: 'audius',
+  providerId: id,
   kind: 'music',
   title,
   artistOrChannel: artist,
@@ -68,10 +67,6 @@ describe('smartFeatures & playlist utilities', () => {
     expect(imported.items).toHaveLength(1);
     expect(imported.items[0].title).toBe('Coastline');
     expect(imported.items[0].artistOrChannel).toBe('Sol');
-  });
-
-  it('rejects non-YouTube playlist links', () => {
-    expect(importPlaylistFromText('#EXTM3U\nhttps://example.com/song.mp3').items).toHaveLength(0);
   });
 
   it('computes accurate listening insights totals and top artists', () => {

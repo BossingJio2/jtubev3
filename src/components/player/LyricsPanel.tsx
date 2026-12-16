@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Disc, ExternalLink, FileText, Globe, Info, Minus, Plus, X } from 'lucide-react';
-import { fetchLyricsForItem, getActiveLyricState, getLyricsTrackInfo, formatImportedLyrics } from '../../services/lyrics';
+import { fetchLyricsForItem, getActiveLyricState } from '../../services/lyrics';
 import { fetchArtistBio } from '../../services/providers/itunes';
 import { playerManager } from '../../services/playerManager';
 import { useApp } from '../../state/AppContext';
@@ -9,17 +9,13 @@ import { formatDuration } from '../../utils/format';
 
 export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { player, lyricsOpen, setLyricsOpen, settings, updateSettings } = useApp();
-  const [remoteLyrics, setLyrics] = useState<LyricsResult | null>(null);
+  const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [artistBio, setArtistBio] = useState<{ summary: string; url?: string } | null>(null);
   const [panelTab, setPanelTab] = useState<'lyrics' | 'info'>('lyrics');
-  const [manualLyrics, setManualLyrics] = useState<{ id: string; result: LyricsResult } | null>(null);
-  const lyricFileRef = useRef<HTMLInputElement | null>(null);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
   const item = player.currentItem;
-  const lyrics = manualLyrics && manualLyrics.id === item?.id ? manualLyrics.result : remoteLyrics;
-  const track = item ? getLyricsTrackInfo(item) : null;
 
   useEffect(() => {
     if (!item || (!lyricsOpen && !embedded)) return;
@@ -42,7 +38,7 @@ export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false
     return () => {
       active = false;
     };
-  }, [item?.id, item?.title, item?.artistOrChannel, lyricsOpen, embedded]);
+  }, [item?.id, lyricsOpen, embedded]);
 
   const { activeIndex, lineProgress } = useMemo(() => {
     if (!lyrics?.synced) return { activeIndex: -1, lineProgress: 0 };
@@ -112,28 +108,10 @@ export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false
       </div>
 
       <div className="flex-1 overflow-y-auto p-5">
-        {item && panelTab === 'lyrics' && (
-          <div className="flex flex-wrap gap-2 mb-4 text-xs">
-            <input ref={lyricFileRef} type="file" accept=".lrc,.txt,text/plain" className="hidden"
-              aria-label="Import lyrics file" onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (!file) return;
-                if (file.size > 500000) return;
-                try {
-                  const result = formatImportedLyrics(await file.text(), item);
-                  if (result) setManualLyrics({ id: item.id, result });
-                } catch { /* Leave current lyrics intact. */ }
-              }} />
-            <button type="button" onClick={() => lyricFileRef.current?.click()} className="px-3 py-1.5 rounded-lg jtube-surface-2 border">Import LRC / TXT</button>
-            {manualLyrics?.id === item.id && <button type="button" onClick={() => setManualLyrics(null)} className="px-3 py-1.5 rounded-lg jtube-surface-2 border">Use online lyrics</button>}
-            {track && <a href={'https://genius.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title)} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg jtube-surface-2 border">Find on Genius</a>}
-          </div>
-        )}
         {!item ? (
           <p className="text-sm jtube-muted text-center py-12">Play a song or video to view lyrics and details.</p>
         ) : panelTab === 'lyrics' ? (
-          loading && !lyrics ? (
+          loading ? (
             <div className="space-y-3 animate-pulse py-6">
               {[...Array(8)].map((_, idx) => (
                 <div key={idx} className="h-5 bg-white/10 rounded w-3/4 mx-auto" />
@@ -142,7 +120,7 @@ export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false
           ) : !lyrics ? (
             <div className="text-center py-10 space-y-3">
               <p className="text-sm font-medium">No lyrics found for “{item.title}”.</p>
-              <p className="text-xs jtube-muted">Lyrics.ovh may not have this track. Search Genius or import your own LRC/TXT file; playback continues uninterrupted.</p>
+              <p className="text-xs jtube-muted">Playback continues uninterrupted. Instrumental tracks and spoken videos may not have lyrics indexed on LRCLIB.</p>
             </div>
           ) : (
             <div className="space-y-2.5">

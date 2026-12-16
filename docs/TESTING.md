@@ -20,14 +20,12 @@ Automated coverage includes:
 
 ## Manual E2E Verification Checklist
 
-1. **Real Search:** Search for a song on Music Mode and a video on Video Mode; verify results load from YouTube only.
+1. **Real Search:** Search for a song on Music Mode and a video on Video Mode; verify results load from Audius/Archive/YouTube.
 2. **Direct YouTube Link:** Paste a `youtube.com/watch?v=...` or `youtu.be/...` link into the Search bar or Home launcher and confirm playback starts.
 3. **Persistent Navigation:** Start playback, then navigate across Home → Music → Library → Sound Lab → Insights → Settings; confirm playback never resets.
 4. **Audio/Video Switch:** Toggle Audio ↔ Video in the Mini-Player or Watch toolbar; verify timestamp and queue stay intact.
-5. **Web Audio DSP:** Play a supported direct YouTube audio stream, open Sound Lab, toggle presets (e.g., `Bass Boost`, `Vocal Clarity`), and verify live spectrum/waveform animation and audible EQ changes.
+5. **Web Audio DSP:** Play an Audius or Local Audio file, open Sound Lab, toggle presets (e.g., `Bass Boost`, `Vocal Clarity`), and verify live spectrum/waveform animation and audible EQ changes.
 6. **Playlists & IndexedDB:** Create a playlist, drag-and-drop to reorder items, export M3U8, reload the browser tab, and confirm data persists.
 7. **Session Recovery:** Pause playback, close and reopen JTube, and click **Restore Session** on the banner.
-8. **Offline App Shell:** In DevTools → Network → Offline (after a production build preview), reload JTube and verify the cached app shell loads and saved library metadata remains accessible; streaming requires internet.
-9. **Lyrics:** Search for a music video with a known artist and title, check Lyrics.ovh attribution, test the Genius link if unavailable, and import a test LRC file to verify timestamp highlighting.
-10. **API Key:** In Settings, enter a website-restricted YouTube API key, click Test Key, then Save Key; reload and verify the stored key works.
-11. **PWA Install:** Verify Web App Manifest and Service Worker status in Chrome DevTools → Application, and test installing to Desktop/Android/iOS.
+8. **Offline App Shell:** In DevTools → Network → Offline (after a production build preview), reload JTube and verify the cached app shell loads and Local Media files still play.
+9. **PWA Install:** Verify Web App Manifest and Service Worker status in Chrome DevTools → Application, and test installing to Desktop/Android/iOS.

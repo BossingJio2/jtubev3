@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Database,
   Download,
@@ -32,9 +32,6 @@ export const SettingsView: React.FC = () => {
   } = useApp();
 
   const [ytKeyDraft, setYtKeyDraft] = useState(settings.youtubeApiKey);
-  const [keyStatus, setKeyStatus] = useState('');
-  const [testingKey, setTestingKey] = useState(false);
-  useEffect(() => { setYtKeyDraft(settings.youtubeApiKey); }, [settings.youtubeApiKey]);
   const [pipedDraft, setPipedDraft] = useState(settings.pipedInstances.join('\n'));
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -246,11 +243,11 @@ export const SettingsView: React.FC = () => {
       {/* 4. Content Providers & Optional YouTube Data API v3 Key */}
       <section className="jtube-surface border rounded-2xl p-5 space-y-4">
         <h2 className="font-bold text-base flex items-center gap-2">
-          <KeyRound className="w-4 h-4 jtube-accent-text" /> YouTube Source &amp; API Key
+          <KeyRound className="w-4 h-4 jtube-accent-text" /> Content Providers &amp; Optional YouTube API Key
         </h2>
         <p className="text-xs jtube-muted">
-          YouTube is the only media source. Direct links can play without an API key; search and discovery depend on available YouTube endpoints. Lyrics.ovh provides optional plain lyrics; import an LRC file for synchronized lyrics.
-          Optionally provide your own Google Cloud YouTube Data API v3 key (stored only in your browser’s IndexedDB) for official YouTube search &amp; trending within your API quota.
+          Audius, Internet Archive, LRCLIB Lyrics, iTunes Metadata, and direct YouTube IFrame playback work with zero keys.
+          Optionally provide your own Google Cloud YouTube Data API v3 key (stored only in your browser’s IndexedDB) for guaranteed YouTube search &amp; trending quotas.
         </p>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
@@ -271,20 +268,7 @@ export const SettingsView: React.FC = () => {
           >
             Save Key
           </button>
-          <button type="button" disabled={testingKey || !ytKeyDraft.trim()} className="px-4 py-2 rounded-xl jtube-surface-2 border text-xs font-semibold" onClick={async () => {
-            setTestingKey(true); setKeyStatus('Testing…');
-            const controller = new AbortController();
-            const timer = window.setTimeout(() => controller.abort(), 8000);
-            try {
-              const params = new URLSearchParams({ part: 'id', id: 'jNQXAC9IVRw', key: ytKeyDraft.trim() });
-              const res = await fetch('https://www.googleapis.com/youtube/v3/videos?' + params, { signal: controller.signal });
-              setKeyStatus(res.ok ? 'YouTube API connection successful. Click Save Key to store it.' : 'YouTube API rejected the request (' + res.status + '). Check API enablement, quota and website restrictions.');
-            } catch { setKeyStatus('Unable to reach the YouTube API. Check your network and try again.'); }
-            finally { window.clearTimeout(timer); setTestingKey(false); }
-          }}>{testingKey ? 'Testing…' : 'Test Key'}</button>
         </div>
-        {keyStatus && <p role="status" className="text-xs jtube-muted">{keyStatus}</p>}
-        <p className="text-xs jtube-muted">Use a website-restricted key for YouTube Data API v3. Stored in this browser only; never included in public builds.</p>
 
         <div className="space-y-1.5">
           <label className="text-xs jtube-muted block">Piped Public API Endpoints (one URL per line, automatic failover):</label>
@@ -412,7 +396,7 @@ export const SettingsView: React.FC = () => {
             <Info className="w-4 h-4 text-sky-400" /> Honest Platform &amp; Source Compatibility Summary
           </div>
           <ul className="space-y-1 jtube-muted">
-            <li><strong>Supported:</strong> YouTube playback, Lyrics.ovh lyrics and imported LRC/TXT, IndexedDB library/playlists and offline app shell.</li>
+            <li><strong>Fully Supported:</strong> Audius &amp; Internet Archive &amp; Local Media (true audio-only, 10-band Web Audio DSP, live FFT spectrum, background playback, Media Session lock-screen controls), LRCLIB synced lyrics, IndexedDB library/playlists, offline app shell.</li>
             <li><strong>Partially Supported (Browser/Provider Limits):</strong> YouTube IFrame playback (official embed; cross-origin sandbox restricts Web Audio EQ &amp; independent audio-only bandwidth savings; mobile background YouTube IFrame playback depends on OS browser policies; Picture-in-Picture &amp; background audio work best with direct audio streams).</li>
             <li><strong>Keyboard Shortcuts:</strong> Space (Play/Pause), N (Next), P (Prev), M (Mute), A (Audio/Video), T (Theater), Ctrl+K (Command Palette), Arrow Left/Right (Seek 5s).</li>
           </ul>

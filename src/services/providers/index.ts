@@ -1,5 +1,8 @@
 import type { AppSettings, ChannelOrArtistProfile, MediaItem, MediaKind } from '../../types/media';
 import { filterMediaFeed } from '../privacyFilter';
+import { archiveProvider } from './archive';
+import { audiusProvider } from './audius';
+import { fetchSearchSuggestions, searchITunesMetadata } from './itunes';
 import { youtubeProvider } from './youtube';
 
 export interface UnifiedSearchResult {
@@ -56,54 +59,155 @@ export function parseNaturalLanguageQuery(rawQuery: string): {
   };
 }
 
-const recentQueries = new Set<string>();
-const youtubeOnly = (items: MediaItem[], settings: AppSettings) =>
-  filterMediaFeed(items.filter((item) => item.provider === 'youtube'), settings);
-
 export const contentRegistry = {
-  async search(rawQuery: string, kind: MediaKind | 'all', settings: AppSettings,
-    _providerFilter: 'all' | 'youtube' = 'youtube'): Promise<UnifiedSearchResult> {
+  async search(
+    rawQuery: string,
+    kind: MediaKind | 'all',
+    settings: AppSettings,
+    providerFilter: 'all' | 'youtube' | 'audius' | 'archive' = 'all'
+  ): Promise<UnifiedSearchResult> {
     const parsed = parseNaturalLanguageQuery(rawQuery);
     const effectiveKind = kind === 'all' && parsed.inferredKind ? parsed.inferredKind : kind;
-    try {
-      const items = await youtubeProvider.search({ query: parsed.cleanQuery, kind: effectiveKind, limit: 24, settings });
-      let filtered = youtubeOnly(items, settings);
-      if (parsed.maxDurationSeconds) filtered = filtered.filter(i => !i.duration || i.duration <= parsed.maxDurationSeconds!);
-      if (parsed.yearRange) {
-        const [y0, y1] = parsed.yearRange;
-        filtered = filtered.filter(i => !i.releaseYear || (i.releaseYear >= y0 && i.releaseYear <= y1));
-      }
-      if (rawQuery.trim()) {
-        recentQueries.add(rawQuery.trim());
-        if (recentQueries.size > 50) recentQueries.delete(recentQueries.values().next().value!);
-      }
-      return { items: [...new Map(filtered.map(i => [i.id, i])).values()], providersQueried: ['YouTube'], errors: [] };
-    } catch (error) {
-      return { items: [], providersQueried: ['YouTube'], errors: [error instanceof Error ? error.message : 'YouTube search failed'] };
+    const tasks: Array<Promise<{ name: string; items: MediaItem[] }>> = [];
+
+    if (providerFilter === 'all' || providerFilter === 'youtube') {
+      tasks.push(
+        youtubeProvider.search({ query: parsed.cleanQuery, kind: effectiveKind, limit: 16, settings }).then((items) => ({
+          name: 'YouTube',
+          items,
+        }))
+      );
     }
+    if (providerFilter === 'all' || providerFilter === 'audius') {
+      if (effectiveKind !== 'video') {
+        tasks.push(
+          audiusProvider.search({ query: parsed.cleanQuery, kind: 'music', limit: 18, settings }).then((items) => ({
+            name: 'Audius',
+            items,
+          }))
+        );
+      }
+    }
+    if (providerFilter === 'all' || providerFilter === 'archive') {
+      tasks.push(
+        archiveProvider.search({ query: parsed.cleanQuery, kind: effectiveKind, limit: 12, settings }).then((items) => ({
+          name: 'Internet Archive',
+          items,
+        }))
+      );
+    }
+
+    const settled = await Promise.allSettled(tasks);
+    const merged: MediaItem[] = [];
+    const providersQueried: string[] = [];
+    const errors: string[] = [];
+
+    for (const r of settled) {
+      if (r.status === 'fulfilled') {
+        providersQueried.push(r.value.name);
+        merged.push(...r.value.items);
+      } else {
+        errors.push(r.reason instanceof Error ? r.reason.message : 'Provider request failed');
+      }
+    }
+
+    // If music search returned sparse results, supplement with iTunes metadata previews
+    if ((effectiveKind === 'music' || effectiveKind === 'all') && merged.length < 6) {
+      const itunes = await searchITunesMetadata(parsed.cleanQuery, 10);
+      if (itunes.length > 0) {
+        providersQueried.push('iTunes Directory');
+        merged.push(...itunes);
+      }
+    }
+
+    let filtered = filterMediaFeed(merged, settings);
+    if (parsed.maxDurationSeconds) {
+      filtered = filtered.filter((i) => !i.duration || i.duration <= parsed.maxDurationSeconds!);
+    }
+    if (parsed.yearRange) {
+      const [y0, y1] = parsed.yearRange;
+      const yearMatched = filtered.filter((i) => !i.releaseYear || (i.releaseYear >= y0 && i.releaseYear <= y1));
+      if (yearMatched.length > 0) filtered = yearMatched;
+    }
+
+    // Interleave providers cleanly so one source doesn't bury others
+    const seen = new Set<string>();
+    const deduped = filtered.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+
+    return { items: deduped, providersQueried, errors };
   },
+
   async getVideoHome(category: string, settings: AppSettings): Promise<MediaItem[]> {
-    return youtubeOnly(await (category && category !== 'All'
-      ? youtubeProvider.search({ query: category, kind: 'video', limit: 24, settings })
-      : youtubeProvider.getTrending!('video', category, settings)), settings);
+    const [ytRes, archiveRes] = await Promise.allSettled([
+      category && category !== 'All'
+        ? youtubeProvider.search({ query: category, kind: 'video', limit: 14, settings })
+        : youtubeProvider.getTrending!('video', category, settings),
+      archiveProvider.getTrending!('video', category === 'All' ? undefined : category, settings),
+    ]);
+
+    const items: MediaItem[] = [];
+    if (ytRes.status === 'fulfilled') items.push(...ytRes.value);
+    if (archiveRes.status === 'fulfilled') items.push(...archiveRes.value);
+    return filterMediaFeed(items, settings);
   },
+
   async getMusicHome(genre: string, settings: AppSettings): Promise<MediaItem[]> {
-    return youtubeOnly(await (genre && genre !== 'All'
-      ? youtubeProvider.search({ query: genre + ' music', kind: 'music', limit: 24, settings })
-      : youtubeProvider.getTrending!('music', genre, settings)), settings);
+    const [audiusRes, archiveRes, ytMusicRes] = await Promise.allSettled([
+      audiusProvider.getTrending!('music', genre === 'All' ? undefined : genre, settings),
+      archiveProvider.getTrending!('music', genre === 'All' ? undefined : genre, settings),
+      youtubeProvider.getTrending!('music', genre, settings),
+    ]);
+    const items: MediaItem[] = [];
+    if (audiusRes.status === 'fulfilled') items.push(...audiusRes.value);
+    if (ytMusicRes.status === 'fulfilled') items.push(...ytMusicRes.value.slice(0, 8));
+    if (archiveRes.status === 'fulfilled') items.push(...archiveRes.value.slice(0, 8));
+    return filterMediaFeed(items, settings);
   },
+
   async getRelated(item: MediaItem, settings: AppSettings): Promise<MediaItem[]> {
-    if (item.provider !== 'youtube') return [];
-    return youtubeOnly(await youtubeProvider.getRelated!(item, settings), settings).filter(i => i.id !== item.id);
+    let related: MediaItem[] = [];
+    if (item.provider === 'audius') {
+      related = await audiusProvider.getRelated!(item, settings);
+    } else if (item.provider === 'youtube') {
+      related = await youtubeProvider.getRelated!(item, settings);
+    }
+    if (related.length < 6) {
+      const extra = await audiusProvider.search({ query: item.genre || item.artistOrChannel || item.title, limit: 8 });
+      related.push(...extra.filter((x) => x.id !== item.id));
+    }
+    return filterMediaFeed(related, settings);
   },
+
   async getProfile(channelId: string, settings: AppSettings): Promise<ChannelOrArtistProfile | null> {
-    return channelId.startsWith('youtube:') ? youtubeProvider.getProfile!(channelId, settings) : null;
+    if (channelId.startsWith('audius:')) {
+      return audiusProvider.getProfile!(channelId, settings);
+    }
+    if (channelId.startsWith('youtube:')) {
+      const ytProfile = await youtubeProvider.getProfile!(channelId, settings);
+      if (ytProfile) return ytProfile;
+    }
+    return null;
   },
+
   async getAutocomplete(query: string): Promise<string[]> {
-    const q = query.trim().toLowerCase();
-    return q.length < 2 ? [] : [...recentQueries].reverse().filter(s => s.toLowerCase().includes(q) && s.toLowerCase() !== q).slice(0, 6);
+    return fetchSearchSuggestions(query);
   },
+
   async getTimeMachine(yearOrDecade: string, settings: AppSettings): Promise<MediaItem[]> {
-    return youtubeOnly(await youtubeProvider.search({ query: yearOrDecade + ' classic music hits', kind: 'music', limit: 24, settings }), settings);
+    const q = `${yearOrDecade} classic music hits`;
+    const [audius, archive, itunes] = await Promise.allSettled([
+      audiusProvider.search({ query: yearOrDecade, limit: 10 }),
+      archiveProvider.search({ query: `year:${yearOrDecade.replace('s', '')}`, kind: 'all', limit: 10 }),
+      searchITunesMetadata(q, 12),
+    ]);
+    const out: MediaItem[] = [];
+    if (itunes.status === 'fulfilled') out.push(...itunes.value);
+    if (archive.status === 'fulfilled') out.push(...archive.value);
+    if (audius.status === 'fulfilled') out.push(...audius.value);
+    return filterMediaFeed(out, settings);
   },
 };

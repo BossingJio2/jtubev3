@@ -2,6 +2,15 @@ import type { LyricLine, LyricsResult, MediaItem } from '../types/media';
 import { apiCache } from './cache';
 import { fetchJsonWithTimeout } from './providers/types';
 
+interface LrcLibRecord {
+  id: number;
+  trackName: string;
+  artistName: string;
+  albumName?: string;
+  duration?: number;
+  plainLyrics?: string;
+  syncedLyrics?: string;
+}
 
 /**
  * Parses standard LRC format (`[mm:ss.xx] Line text`) into sorted LyricLine entries.
@@ -62,42 +71,87 @@ export function getActiveLyricState(lines: LyricLine[], currentTime: number): {
   return { activeIndex, lineProgress };
 }
 
-export function getLyricsTrackInfo(item: MediaItem): { artist: string; title: string } {
-  const clean = (s: string) => s
-    .replace(/\([^)]*(official|audio|video|lyrics|hd|4k|remaster|visualizer)[^)]*\)/gi, '')
-    .replace(/\[[^\]]*(official|audio|video|lyrics|hd|4k|remaster|visualizer)[^\]]*\]/gi, '')
+function cleanTrackTitleForLyrics(raw: string): string {
+  return raw
+    .replace(/\([^)]*(official|audio|video|lyrics|hd|4k|remaster|visualizer|feat\.[^)]*)[^)]*\)/gi, '')
+    .replace(/\[[^\]]*(official|audio|video|lyrics|hd|4k|remaster)[^\]]*\]/gi, '')
     .replace(/\s+-\s+(official|audio|lyric|music)\s+video.*$/i, '')
     .trim();
-  const title = clean(item.title);
-  const channel = (item.artistOrChannel || '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
-  const split = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-  return split ? { artist: split[1].trim(), title: split[2].trim() } : { artist: channel, title };
-}
-
-export function formatImportedLyrics(text: string, item: MediaItem, source = 'Imported lyrics'): LyricsResult | null {
-  const { artist, title } = getLyricsTrackInfo(item);
-  const timed = parseLrcLyrics(text);
-  const plain = text.replace(/^\uFEFF/, '').trim();
-  const lines = timed.length ? timed : plain.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(text => ({ time: -1, text }));
-  if (!lines.length) return null;
-  return {
-    trackName: title, artistName: artist, albumName: item.album, duration: item.duration,
-    synced: timed.length > 0, lines, plainText: lines.map(l => l.text).join('\n'), source
-  };
 }
 
 export async function fetchLyricsForItem(item: MediaItem): Promise<LyricsResult | null> {
-  const { artist, title } = getLyricsTrackInfo(item);
-  if (!artist || !title) return null;
-  const key = 'lyrics:ovh:' + artist.toLowerCase() + ':' + title.toLowerCase();
-  return apiCache.dedupe(key, 30 * 60 * 1000, async () => {
+  const cleanedTitle = cleanTrackTitleForLyrics(item.title);
+  const artist = item.artistOrChannel || '';
+  const cacheKey = `lyrics:${cleanedTitle.toLowerCase()}:${artist.toLowerCase()}`;
+
+  return apiCache.dedupe(cacheKey, 30 * 60 * 1000, async () => {
     try {
-      const data = await fetchJsonWithTimeout<{ lyrics?: string }>(
-        'https://api.lyrics.ovh/v1/' + encodeURIComponent(artist) + '/' + encodeURIComponent(title), 6500);
-      if (typeof data.lyrics !== 'string' || !data.lyrics.trim()) return null;
-      return formatImportedLyrics(data.lyrics, item, 'Lyrics.ovh');
+      // 1. Exact lookup on LRCLIB when artist & duration are known
+      if (artist && cleanedTitle) {
+        const params = new URLSearchParams({
+          track_name: cleanedTitle,
+          artist_name: artist,
+        });
+        if (item.album) params.set('album_name', item.album);
+        if (item.duration > 0) params.set('duration', String(Math.round(item.duration)));
+
+        try {
+          const exact = await fetchJsonWithTimeout<LrcLibRecord>(`https://lrclib.net/api/get?${params.toString()}`, 5000);
+          if (exact && (exact.syncedLyrics || exact.plainLyrics)) {
+            return formatLrcRecord(exact);
+          }
+        } catch {
+          // Fall through to search endpoint
+        }
+      }
+
+      // 2. Fuzzy search on LRCLIB
+      const q = `${cleanedTitle} ${artist}`.trim();
+      if (!q) return null;
+      const results = await fetchJsonWithTimeout<LrcLibRecord[]>(
+        `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`,
+        6000
+      );
+      if (!Array.isArray(results) || results.length === 0) return null;
+
+      // Prefer synced lyrics if available
+      const best = results.find((r) => Boolean(r.syncedLyrics)) || results.find((r) => Boolean(r.plainLyrics));
+      return best ? formatLrcRecord(best) : null;
     } catch {
       return null;
     }
   });
+}
+
+function formatLrcRecord(rec: LrcLibRecord): LyricsResult {
+  if (rec.syncedLyrics) {
+    const parsed = parseLrcLyrics(rec.syncedLyrics);
+    if (parsed.length > 0) {
+      return {
+        trackName: rec.trackName,
+        artistName: rec.artistName,
+        albumName: rec.albumName,
+        duration: rec.duration,
+        synced: true,
+        lines: parsed,
+        plainText: rec.plainLyrics || parsed.map((l) => l.text).join('\n'),
+        source: 'LRCLIB (Synced)',
+      };
+    }
+  }
+  const plain = rec.plainLyrics || '';
+  return {
+    trackName: rec.trackName,
+    artistName: rec.artistName,
+    albumName: rec.albumName,
+    duration: rec.duration,
+    synced: false,
+    lines: plain
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((text) => ({ time: -1, text })),
+    plainText: plain,
+    source: 'LRCLIB (Plain)',
+  };
 }
