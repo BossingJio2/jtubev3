@@ -9,7 +9,7 @@
 
 ## 2. Sound Lab EQ / Spectrum Analyzer Shows "Waiting for direct audio stream"
 - **Cause:** The currently playing item is running inside a YouTube IFrame embed, which browsers isolate in a cross-origin sandbox that cannot be tapped by `AudioContext.createMediaElementSource()`.
-- **Fix:** Play any **Audius** track, **Internet Archive** item, or **Local Media** file (`Upload` button in Top Bar or Library → Local Media) to unlock full 10-band EQ, stereo widening, dynamics, and live FFT spectrum visualization.
+- **Limitation:** Official YouTube embeds do not expose raw audio to Web Audio DSP.
 
 ## 3. Autoplay Blocked on Session Restore
 - **Cause:** Desktop and mobile browsers block unmuted `play()` calls until the user interacts with the page.
@@ -17,7 +17,7 @@
 
 ## 4. Background Playback Pauses on Mobile When Screen Locks
 - **Cause:** Mobile OS battery savers and Safari/Chrome iframe policies can suspend hidden video iframes.
-- **Fix:** Use **Audio Mode** with direct audio streams (Audius, Internet Archive, or Local Audio) for reliable lock-screen playback and Media Session controls. On Android, set browser battery usage to *Unrestricted* if needed.
+- **Limitation:** Official YouTube embedded playback depends on browser and OS policies. Background playback is not guaranteed.
 
 ## 5. GitHub Pages Shows 404 or Blank Page After Deploying
 - **Cause:** Vite `base` path mismatch or Pages source not set to GitHub Actions.

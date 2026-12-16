@@ -3,9 +3,10 @@ import { playerManager } from '../services/playerManager';
 import type { MediaItem } from '../types/media';
 
 const trackA: MediaItem = {
-  id: 'audius:a',
-  provider: 'audius',
-  providerId: 'a',
+  id: 'youtube:a',
+  provider: 'youtube',
+  providerId: 'aaaaaaaaaaa',
+  youtubeId: 'aaaaaaaaaaa',
   kind: 'music',
   title: 'Track A',
   artistOrChannel: 'Artist A',
@@ -18,8 +19,9 @@ const trackA: MediaItem = {
 
 const trackB: MediaItem = {
   ...trackA,
-  id: 'audius:b',
-  providerId: 'b',
+  id: 'youtube:b',
+  providerId: 'bbbbbbbbbbb',
+  youtubeId: 'bbbbbbbbbbb',
   title: 'Track B',
 };
 
@@ -28,10 +30,10 @@ describe('playerManager queue and settings state', () => {
     playerManager.clearQueue();
     playerManager.addToQueue(trackA);
     playerManager.addToQueue(trackB);
-    expect(playerManager.getSnapshot().queue.map((i) => i.id)).toEqual(['audius:a', 'audius:b']);
+    expect(playerManager.getSnapshot().queue.map((i) => i.id)).toEqual(['youtube:a', 'youtube:b']);
 
     playerManager.reorderQueue(1, 0);
-    expect(playerManager.getSnapshot().queue.map((i) => i.id)).toEqual(['audius:b', 'audius:a']);
+    expect(playerManager.getSnapshot().queue.map((i) => i.id)).toEqual(['youtube:b', 'youtube:a']);
 
     const initShuffle = playerManager.getSnapshot().shuffle;
     playerManager.toggleShuffle();

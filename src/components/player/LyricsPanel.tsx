@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Disc, ExternalLink, FileText, Globe, Info, Minus, Plus, X } from 'lucide-react';
 import { fetchLyricsForItem, getActiveLyricState } from '../../services/lyrics';
-import { fetchArtistBio } from '../../services/providers/itunes';
 import { playerManager } from '../../services/playerManager';
 import { useApp } from '../../state/AppContext';
 import type { LyricsResult } from '../../types/media';
@@ -11,7 +10,6 @@ export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false
   const { player, lyricsOpen, setLyricsOpen, settings, updateSettings } = useApp();
   const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [artistBio, setArtistBio] = useState<{ summary: string; url?: string } | null>(null);
   const [panelTab, setPanelTab] = useState<'lyrics' | 'info'>('lyrics');
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
@@ -22,7 +20,6 @@ export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false
     let active = true;
     setLoading(true);
     setLyrics(null);
-    setArtistBio(null);
 
     fetchLyricsForItem(item).then((res) => {
       if (active) {
@@ -31,9 +28,6 @@ export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false
       }
     });
 
-    fetchArtistBio(item.artistOrChannel).then((bio) => {
-      if (active) setArtistBio(bio);
-    });
 
     return () => {
       active = false;
@@ -220,17 +214,6 @@ export const LyricsPanel: React.FC<{ embedded?: boolean }> = ({ embedded = false
                 <dd className="font-medium mt-0.5">{player.dspAvailable ? 'Active' : 'Unavailable (Embed)'}</dd>
               </div>
             </dl>
-            {artistBio && (
-              <div className="jtube-surface-2 p-3.5 rounded-xl border space-y-2">
-                <h5 className="font-semibold text-xs uppercase tracking-wider jtube-muted">Artist / Creator Bio</h5>
-                <p className="text-xs leading-relaxed text-slate-300">{artistBio.summary}</p>
-                {artistBio.url && (
-                  <a href={artistBio.url} target="_blank" rel="noopener noreferrer" className="text-xs jtube-accent-text inline-flex items-center gap-1 hover:underline">
-                    Read on Wikipedia <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-            )}
           </div>
         )}
       </div>

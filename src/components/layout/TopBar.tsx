@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Command,
   Download,
@@ -6,7 +6,6 @@ import {
   Mic,
   Search,
   Settings,
-  Upload,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -24,7 +23,6 @@ export const TopBar: React.FC = () => {
     setCommandPaletteOpen,
     installPrompt,
     triggerInstall,
-    importLocalFiles,
     showToast,
   } = useApp();
 
@@ -32,7 +30,6 @@ export const TopBar: React.FC = () => {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [focused, setFocused] = useState(false);
   const [listeningVoice, setListeningVoice] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const qParam = route.params.get('q');
@@ -190,28 +187,6 @@ export const TopBar: React.FC = () => {
           <EyeOff className="w-4 h-4" />
         </button>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="audio/*,video/*"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) {
-              importLocalFiles(e.target.files);
-              e.target.value = '';
-            }
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          title="Play Local Audio / Video Files"
-          aria-label="Open local media files"
-          className="p-2 rounded-full jtube-surface-2 border jtube-muted hover:text-white hidden sm:inline-flex"
-        >
-          <Upload className="w-4 h-4" />
-        </button>
 
         <button
           type="button"

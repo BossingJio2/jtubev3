@@ -25,11 +25,11 @@ import {
   importPlaylistFromText,
 } from '../../services/smartFeatures';
 import { useApp } from '../../state/AppContext';
-import type { MediaItem, Playlist } from '../../types/media';
+import type { Playlist } from '../../types/media';
 import { formatDuration } from '../../utils/format';
 import { MediaCard } from '../media/MediaCard';
 
-type LibraryTab = 'playlists' | 'liked' | 'watch-later' | 'history' | 'local';
+type LibraryTab = 'playlists' | 'liked' | 'watch-later' | 'history';
 
 export const LibraryView: React.FC = () => {
   const {
@@ -45,11 +45,11 @@ export const LibraryView: React.FC = () => {
     createFolder,
     deleteFolder,
     clearHistory,
-    importLocalFiles,
     showToast,
   } = useApp();
 
-  const initialTab = (route.params.get('tab') as LibraryTab) || 'playlists';
+  const requestedTab = route.params.get('tab');
+  const initialTab: LibraryTab = requestedTab === 'liked' || requestedTab === 'watch-later' || requestedTab === 'history' ? requestedTab : 'playlists';
   const [tab, setTab] = useState<LibraryTab>(initialTab);
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(route.params.get('id'));
   const [newPlName, setNewPlName] = useState('');
@@ -57,10 +57,8 @@ export const LibraryView: React.FC = () => {
   const [filterQuery, setFilterQuery] = useState('');
   const [sortBy, setSortBy] = useState<'custom' | 'title' | 'artist' | 'duration'>('custom');
   const [dragIdx, setDragIdx] = useState<number | null>(null);
-  const [localItems, setLocalItems] = useState<MediaItem[]>([]);
 
   const importFileRef = useRef<HTMLInputElement | null>(null);
-  const localMediaRef = useRef<HTMLInputElement | null>(null);
   const artworkRef = useRef<HTMLInputElement | null>(null);
 
   const selectedPlaylist = useMemo(
@@ -165,7 +163,6 @@ export const LibraryView: React.FC = () => {
             { id: 'liked' as const, label: `Liked (${liked.length})`, icon: Heart },
             { id: 'watch-later' as const, label: `Watch Later (${watchLater.length})`, icon: Bookmark },
             { id: 'history' as const, label: `History (${history.length})`, icon: History },
-            { id: 'local' as const, label: 'Local Media', icon: Upload },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -563,47 +560,6 @@ export const LibraryView: React.FC = () => {
         </div>
       )}
 
-      {tab === 'local' && (
-        <div className="space-y-4">
-          <div className="rounded-3xl jtube-surface border p-8 text-center space-y-4">
-            <Upload className="w-10 h-10 jtube-accent-text mx-auto" />
-            <div>
-              <h2 className="text-lg font-bold">Play Local Audio &amp; Video Files</h2>
-              <p className="text-xs jtube-muted max-w-md mx-auto mt-1">
-                Play MP3, FLAC, WAV, OGG, M4A, MP4, or WebM directly from your device — works 100% offline with full Web Audio DSP and equalizer support.
-              </p>
-            </div>
-            <input
-              ref={localMediaRef}
-              type="file"
-              accept="audio/*,video/*"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files?.length) {
-                  const loaded = importLocalFiles(e.target.files);
-                  setLocalItems((prev) => [...loaded, ...prev]);
-                }
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => localMediaRef.current?.click()}
-              className="px-5 py-2.5 rounded-full jtube-accent-bg text-white text-sm font-semibold"
-            >
-              Select Media Files
-            </button>
-          </div>
-
-          {localItems.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {localItems.map((item) => (
-                <MediaCard key={item.id} item={item} queueContext={localItems} />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 };

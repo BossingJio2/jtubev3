@@ -1,4 +1,4 @@
-import type { AppSettings, ChannelOrArtistProfile, ChapterItem, MediaItem, StreamOption } from '../../types/media';
+import type { AppSettings, ChannelOrArtistProfile, ChapterItem, MediaItem } from '../../types/media';
 import { apiCache } from '../cache';
 import { DEFAULT_SETTINGS } from '../db';
 import { extractYouTubeVideoId, sanitizeExternalUrl, sanitizeMediaText } from '../privacyFilter';
@@ -206,7 +206,7 @@ async function searchWithInvidious(query: string, instances: string[]): Promise<
 }
 
 /**
- * Resolves a single YouTube video's metadata + optional independent audio/video streams (when Piped is reachable).
+ * Resolves a single YouTube video's metadata using YouTube services.
  */
 export async function resolveYouTubeDetails(videoId: string, settings: AppSettings): Promise<Partial<MediaItem>> {
   return apiCache.dedupe(`yt:detail:${videoId}`, 10 * 60 * 1000, async () => {
@@ -228,50 +228,6 @@ export async function resolveYouTubeDetails(videoId: string, settings: AppSettin
         }
       } catch {
         // Fall through
-      }
-    }
-
-    // Try Piped for rich streams (supports independent audio-only & DSP!)
-    if (settings.preferDirectAudioStreams) {
-      for (const base of settings.pipedInstances) {
-        try {
-          const cleanBase = base.replace(/\/$/, '');
-          const detail = await fetchJsonWithTimeout<PipedVideoDetail>(`${cleanBase}/streams/${encodeURIComponent(videoId)}`, 4500);
-          const audioStreams: StreamOption[] = (detail.audioStreams || []).map((a) => ({
-            url: sanitizeExternalUrl(a.url, false),
-            quality: a.quality || `${Math.round((a.bitrate || 128000) / 1000)}kbps`,
-            mimeType: a.mimeType,
-            bitrate: a.bitrate,
-            isAudioOnly: true,
-          })).filter((s) => Boolean(s.url));
-
-          const videoStreams: StreamOption[] = (detail.videoStreams || [])
-            .filter((v) => !v.videoOnly)
-            .map((v) => ({
-              url: sanitizeExternalUrl(v.url, false),
-              quality: v.quality || 'Auto',
-              mimeType: v.mimeType,
-              bitrate: v.bitrate,
-              isAudioOnly: false,
-            })).filter((s) => Boolean(s.url));
-
-          return {
-            title: sanitizeMediaText(detail.title, 180),
-            artistOrChannel: sanitizeMediaText(detail.uploader, 120),
-            duration: detail.duration || 0,
-            description: sanitizeMediaText(detail.description, 2000),
-            chapters: detail.chapters?.map((c) => ({ title: sanitizeMediaText(c.title, 120), startTime: c.start })) || parseChaptersFromDescription(detail.description),
-            views: detail.views,
-            audioStreams,
-            videoStreams,
-            audioStreamUrl: audioStreams[0]?.url,
-            videoStreamUrl: videoStreams[0]?.url,
-            supportsTrueAudioOnly: audioStreams.length > 0,
-            supportsWebAudioDsp: audioStreams.length > 0,
-          };
-        } catch {
-          // Next Piped node
-        }
       }
     }
 
@@ -343,8 +299,8 @@ export const youtubeProvider: ContentProvider = {
       const pipedItems = await searchWithPiped(cleanQ, settings.pipedInstances, pipedFilter);
       if (pipedItems.length > 0) return pipedItems;
 
-      const invItems = await searchWithInvidious(cleanQ, settings.invidiousInstances);
-      return invItems;
+      const invItems = await searchWithInvidious(kind === 'music' ? cleanQ + ' music' : cleanQ, settings.invidiousInstances);
+      return kind === 'music' ? invItems.map(item => ({ ...item, kind: 'music' as const })) : invItems;
     });
   },
 
@@ -381,6 +337,7 @@ export const youtubeProvider: ContentProvider = {
         }
       }
 
+      if (kind === 'music') return this.search({ query: 'popular music hits', kind: 'music', settings });
       for (const base of settings.pipedInstances) {
         try {
           const cleanBase = base.replace(/\/$/, '');

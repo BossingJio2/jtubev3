@@ -152,7 +152,7 @@ export const SmartModesView: React.FC = () => {
   const launchFlow = async () => {
     showToast('Launching JTube Flow adaptive discovery stream...');
     const seed = history[0]?.item.genre || liked[0]?.genre || 'electronic chill';
-    const fresh = await contentRegistry.search(seed, 'music', settings, 'audius');
+    const fresh = await contentRegistry.search(seed, 'music', settings);
     const flowQueue = buildSmartMix(history, liked, [...fresh.items, ...pool], undefined, 30);
     if (flowQueue.length > 0) {
       playerManager.playItem(flowQueue[0], { queue: flowQueue, queueIndex: 0, preferredMode: 'audio' });
@@ -408,7 +408,7 @@ export const SmartModesView: React.FC = () => {
           <div className="jtube-surface border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold">JTube Time Machine</h2>
-              <p className="text-xs jtube-muted">Jump back to classic eras across music and archive cinema.</p>
+              <p className="text-xs jtube-muted">Jump back to classic eras across music and classic videos.</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {['1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'].map((d) => (

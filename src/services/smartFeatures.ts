@@ -1,5 +1,5 @@
 import type { HistoryEntry, MediaItem, Playlist } from '../types/media';
-import { sanitizeMediaText } from './privacyFilter';
+import { extractYouTubeVideoId, sanitizeMediaText } from './privacyFilter';
 
 export interface ListeningInsightsSummary {
   totalListenSeconds: number;
@@ -195,7 +195,7 @@ export function exportPlaylistToM3U(playlist: Playlist): string {
   for (const item of playlist.items) {
     const dur = Math.round(item.duration || -1);
     lines.push(`#EXTINF:${dur},${item.artistOrChannel} - ${item.title}`);
-    lines.push(item.audioStreamUrl || item.videoStreamUrl || item.externalUrl || item.id);
+    if (item.provider === 'youtube' && item.youtubeId) lines.push(`https://www.youtube.com/watch?v=${item.youtubeId}`);
   }
   return lines.join('\n');
 }
@@ -209,7 +209,7 @@ export function importPlaylistFromText(content: string, fallbackName = 'Imported
       id: `pl-${Date.now()}`,
       name: sanitizeMediaText(parsed.name || fallbackName, 80),
       description: sanitizeMediaText(parsed.description || 'Imported JSON playlist', 240),
-      items: items.filter((i) => i && i.id && i.title),
+      items: items.filter(i => i && i.provider === 'youtube' && i.title && /^[a-zA-Z0-9_-]{11}$/.test(i.youtubeId || '')).map(i => ({ ...i, audioStreamUrl: undefined, videoStreamUrl: undefined, audioStreams: undefined, videoStreams: undefined, externalUrl: `https://www.youtube.com/watch?v=${i.youtubeId}`, supportsWebAudioDsp: false, supportsTrueAudioOnly: false })),
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
@@ -236,9 +236,8 @@ export function importPlaylistFromText(content: string, fallbackName = 'Imported
         title: dashParts.length > 1 ? dashParts.slice(1).join(' - ').trim() : fullTitle,
       };
     } else if (!line.startsWith('#')) {
-      const ytMatch = line.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-      if (ytMatch) {
-        const vid = ytMatch[1];
+      const vid = extractYouTubeVideoId(line);
+      if (vid) {
         items.push({
           id: `youtube:${vid}`,
           provider: 'youtube',
@@ -249,25 +248,9 @@ export function importPlaylistFromText(content: string, fallbackName = 'Imported
           artistOrChannel: pendingMeta?.artist || 'YouTube',
           duration: pendingMeta?.duration || 0,
           thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
-          externalUrl: line,
+          externalUrl: `https://www.youtube.com/watch?v=${vid}`,
           supportsWebAudioDsp: false,
           supportsTrueAudioOnly: false,
-        });
-      } else if (/^https?:\/\//i.test(line)) {
-        const isVideo = /\.(mp4|webm|m3u8)(\?|$)/i.test(line);
-        items.push({
-          id: `archive:ext-${btoa(line).slice(0, 16)}`,
-          provider: 'archive',
-          providerId: line,
-          kind: isVideo ? 'video' : 'music',
-          title: pendingMeta?.title || line.split('/').pop() || 'External Stream',
-          artistOrChannel: pendingMeta?.artist || 'Imported Stream',
-          duration: pendingMeta?.duration || 0,
-          thumbnail: '',
-          audioStreamUrl: isVideo ? undefined : line,
-          videoStreamUrl: isVideo ? line : undefined,
-          supportsWebAudioDsp: true,
-          supportsTrueAudioOnly: !isVideo,
         });
       }
       pendingMeta = null;

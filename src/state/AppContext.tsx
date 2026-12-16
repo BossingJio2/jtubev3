@@ -13,6 +13,7 @@ import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_DSP_CONFIG, DEFAULT_SETTINGS, dbService } from '../services/db';
 import { playerManager, type PlayerSnapshot } from '../services/playerManager';
 import { applyServiceWorkerUpdate, registerServiceWorker, type BeforeInstallPromptEvent } from '../services/pwa';
+import { isYouTubeMedia } from '../services/providers';
 import { extractAccentFromArtwork } from '../services/smartFeatures';
 
 export type RouteName =
@@ -77,7 +78,6 @@ interface AppContextValue {
   toggleSubscription: (profile: Omit<ChannelOrArtistProfile, 'items' | 'albums'>) => Promise<boolean>;
   clearHistory: () => Promise<void>;
   restoreSavedSession: () => void;
-  importLocalFiles: (files: FileList) => MediaItem[];
   refreshLibrary: () => Promise<void>;
 
   // UI overlays & modes
@@ -160,12 +160,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       dbService.getWatchLater(),
       dbService.getSubscriptions(),
     ]);
-    setPlaylists(pls);
+    setPlaylists(pls.map(p => ({ ...p, items: p.items.filter(isYouTubeMedia) })));
     setFolders(fld);
-    setHistory(hist);
-    setLiked(lk);
-    setWatchLater(wl);
-    setSubscriptions(subs);
+    setHistory(hist.filter(h => isYouTubeMedia(h.item)));
+    setLiked(lk.filter(isYouTubeMedia));
+    setWatchLater(wl.filter(isYouTubeMedia));
+    setSubscriptions(subs.filter(s => s.provider === 'youtube'));
   }, []);
 
   // Boot: load IndexedDB state, register SW, bind PlayerManager
@@ -189,7 +189,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         onProgress: (item, time, deltaListenSec) => {
           if (loadedSettings.incognitoMode) return;
           dbService.recordHistory(item, time, deltaListenSec).then(() => {
-            dbService.getHistory().then(setHistory);
+            dbService.getHistory().then(entries => setHistory(entries.filter(h => isYouTubeMedia(h.item))));
           });
         },
         onSaveSession: (session) => {
@@ -199,7 +199,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       });
 
-      if (loadedSettings.restoreLastSession && lastSession?.currentItem) {
+      if (loadedSettings.restoreLastSession && lastSession?.currentItem && isYouTubeMedia(lastSession.currentItem)) {
         setSavedSessionAvailable(lastSession);
       }
 
@@ -234,7 +234,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       onProgress: (item, time, deltaListenSec) => {
         if (settings.incognitoMode) return;
         dbService.recordHistory(item, time, deltaListenSec).then(() => {
-          dbService.getHistory().then(setHistory);
+          dbService.getHistory().then(entries => setHistory(entries.filter(h => isYouTubeMedia(h.item))));
         });
       },
       onSaveSession: (session) => {
@@ -361,6 +361,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createPlaylist = useCallback(
     async (name: string, description = '', items: MediaItem[] = [], folderId?: string) => {
+      items = items.filter(isYouTubeMedia);
       const pl: Playlist = {
         id: `pl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: name.trim() || 'Untitled Playlist',
@@ -381,7 +382,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updatePlaylist = useCallback(
     async (playlist: Playlist) => {
-      await dbService.savePlaylist({ ...playlist, updatedAt: Date.now() });
+      await dbService.savePlaylist({ ...playlist, items: playlist.items.filter(isYouTubeMedia), updatedAt: Date.now() });
       await refreshLibrary();
     },
     [refreshLibrary]
@@ -398,6 +399,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addItemToPlaylist = useCallback(
     async (playlistId: string, item: MediaItem) => {
+      if (!isYouTubeMedia(item)) return;
       const target = playlists.find((p) => p.id === playlistId);
       if (!target) return;
       const updated: Playlist = {
@@ -436,6 +438,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const toggleLike = useCallback(
     async (item: MediaItem) => {
+      if (!isYouTubeMedia(item)) return false;
       const active = await dbService.toggleLike(item);
       await refreshLibrary();
       showToast(active ? 'Added to Liked Media' : 'Removed from Liked Media');
@@ -446,6 +449,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const toggleWatchLater = useCallback(
     async (item: MediaItem) => {
+      if (!isYouTubeMedia(item)) return false;
       const active = await dbService.toggleWatchLater(item);
       await refreshLibrary();
       showToast(active ? 'Saved to Watch Later' : 'Removed from Watch Later');
@@ -456,6 +460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const toggleSubscription = useCallback(
     async (profile: Omit<ChannelOrArtistProfile, 'items' | 'albums'>) => {
+      if (profile.provider !== 'youtube') return false;
       const active = await dbService.toggleSubscription(profile);
       await refreshLibrary();
       showToast(active ? `Following ${profile.name}` : `Unfollowed ${profile.name}`);
@@ -477,38 +482,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Restored your previous session.');
   }, [savedSessionAvailable, showToast]);
 
-  const importLocalFiles = useCallback(
-    (files: FileList): MediaItem[] => {
-      const imported: MediaItem[] = [];
-      for (const file of Array.from(files)) {
-        const url = URL.createObjectURL(file);
-        const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mkv|mov)$/i.test(file.name);
-        const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
-        const item: MediaItem = {
-          id: `local:${cleanTitle}:${file.size}`,
-          provider: 'local',
-          providerId: file.name,
-          kind: isVideo ? 'video' : 'music',
-          title: cleanTitle,
-          artistOrChannel: 'Local Device File',
-          duration: 0,
-          thumbnail: '',
-          audioStreamUrl: isVideo ? undefined : url,
-          videoStreamUrl: isVideo ? url : undefined,
-          isLocal: true,
-          supportsWebAudioDsp: true,
-          supportsTrueAudioOnly: !isVideo,
-        };
-        imported.push(item);
-      }
-      if (imported.length > 0) {
-        playerManager.playItem(imported[0], { queue: imported, queueIndex: 0, preferredMode: imported[0].kind === 'video' ? 'video' : 'audio' });
-        showToast(`Loaded ${imported.length} local media file(s)`);
-      }
-      return imported;
-    },
-    [showToast]
-  );
 
   const triggerInstall = useCallback(async () => {
     if (!installPrompt) return;
@@ -554,7 +527,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleSubscription,
       clearHistory,
       restoreSavedSession,
-      importLocalFiles,
       refreshLibrary,
       sidebarCollapsed,
       setSidebarCollapsed,
@@ -587,7 +559,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       route, navigate, player, settings, updateSettings, resetSettings, dspConfig, updateDspConfig, customPresets,
       saveCustomPreset, playlists, folders, history, liked, watchLater, subscriptions, savedSessionAvailable,
       createPlaylist, updatePlaylist, deletePlaylist, addItemToPlaylist, createFolder, deleteFolder, toggleLike,
-      toggleWatchLater, toggleSubscription, clearHistory, restoreSavedSession, importLocalFiles, refreshLibrary,
+      toggleWatchLater, toggleSubscription, clearHistory, restoreSavedSession, refreshLibrary,
       sidebarCollapsed, commandPaletteOpen, nowPlayingOpen, queueOpen, lyricsOpen, theaterMode, floatingMiniVideo,
       sleepModalOpen, playlistPickerItem, shareItem, installPrompt, triggerInstall, swRegistration, applyUpdate,
       toastMessage, showToast,

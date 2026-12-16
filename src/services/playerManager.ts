@@ -1,6 +1,8 @@
 import type { AppSettings, MediaItem, PlaybackMode, RepeatMode, SavedPlaybackSession } from '../types/media';
 import { audioEngine } from './audioEngine';
-import { resolveArchiveStreams } from './providers/archive';
+import { isYouTubeMedia } from './providers';
+
+const cleanMedia = (item: MediaItem): MediaItem => ({ ...item, audioStreamUrl: undefined, videoStreamUrl: undefined, audioStreams: undefined, videoStreams: undefined, isLocal: false, supportsWebAudioDsp: false, supportsTrueAudioOnly: false, externalUrl: `https://www.youtube.com/watch?v=${item.youtubeId}` });
 import { resolveYouTubeDetails } from './providers/youtube';
 import { buildYouTubeEmbedOrigin } from './privacyFilter';
 
@@ -333,12 +335,12 @@ class PersistentPlayerManager {
       autoplay?: boolean;
     }
   ): Promise<void> {
+    if (!isYouTubeMedia(item)) return;
+    item = cleanMedia(item);
     const autoplay = options?.autoplay ?? true;
-    const queue = options?.queue ?? (this.state.queue.some((q) => q.id === item.id) ? this.state.queue : [item, ...this.state.queue]);
-    const queueIndex =
-      options?.queueIndex !== undefined
-        ? options.queueIndex
-        : Math.max(0, queue.findIndex((q) => q.id === item.id));
+    const queue = (options?.queue ?? (this.state.queue.some(q => q.id === item.id) ? this.state.queue : [item, ...this.state.queue])).filter(isYouTubeMedia).map(cleanMedia);
+    if (!queue.some(q => q.id === item.id)) queue.unshift(item);
+    const queueIndex = Math.max(0, queue.findIndex(q => q.id === item.id));
 
     const targetMode: PlaybackMode =
       options?.preferredMode ??
@@ -363,26 +365,9 @@ class PersistentPlayerManager {
 
     this.onTrackProgressCallback?.(item, options?.startTime ?? 0, 0);
 
-    // Enrich missing stream URLs dynamically (Archive metadata or Piped YouTube streams)
+    // Enrich missing stream URLs dynamically (YouTube metadata)
     let enriched = { ...item };
-    if (item.provider === 'archive' && !item.audioStreamUrl && !item.videoStreamUrl) {
-      try {
-        const resolved = await resolveArchiveStreams(item.providerId);
-        enriched = {
-          ...enriched,
-          audioStreams: resolved.audioStreams,
-          videoStreams: resolved.videoStreams,
-          audioStreamUrl: resolved.audioStreams[0]?.url,
-          videoStreamUrl: resolved.videoStreams[0]?.url,
-          duration: enriched.duration || resolved.duration,
-          description: enriched.description || resolved.description,
-          supportsTrueAudioOnly: resolved.audioStreams.length > 0,
-          supportsWebAudioDsp: true,
-        };
-      } catch {
-        // Handle below
-      }
-    } else if (item.provider === 'youtube' && item.youtubeId && !item.audioStreamUrl && this.settings) {
+    if (item.provider === 'youtube' && item.youtubeId && !item.audioStreamUrl && this.settings) {
       try {
         const details = await resolveYouTubeDetails(item.youtubeId, this.settings);
         enriched = {
@@ -397,7 +382,8 @@ class PersistentPlayerManager {
       }
     }
 
-    // Update item in state & queue with enriched streams/chapters
+    enriched = cleanMedia(enriched);
+    // Update item in state & queue with enriched metadata
     const nextQueue = this.state.queue.map((q) => (q.id === enriched.id ? enriched : q));
     this.updateState({ currentItem: enriched, queue: nextQueue, duration: enriched.duration || this.state.duration });
 
@@ -768,6 +754,8 @@ class PersistentPlayerManager {
   }
 
   addToQueue(item: MediaItem, playNext = false): void {
+    if (!isYouTubeMedia(item)) return;
+    item = cleanMedia(item);
     const queue = [...this.state.queue];
     if (playNext && this.state.queueIndex >= 0) {
       queue.splice(this.state.queueIndex + 1, 0, item);
@@ -909,11 +897,14 @@ class PersistentPlayerManager {
   }
 
   restoreSession(session: SavedPlaybackSession): void {
-    if (!session.currentItem) return;
+    if (!session.currentItem || !isYouTubeMedia(session.currentItem)) return;
+    const current = cleanMedia(session.currentItem);
+    const queue = (session.queue || [current]).filter(isYouTubeMedia).map(cleanMedia);
+    if (!queue.some(q => q.id === current.id)) queue.unshift(current);
     this.updateState({
-      currentItem: session.currentItem,
-      queue: session.queue || [session.currentItem],
-      queueIndex: session.queueIndex ?? 0,
+      currentItem: current,
+      queue,
+      queueIndex: Math.max(0, queue.findIndex(q => q.id === current.id)),
       currentTime: session.currentTime || 0,
       duration: session.currentItem.duration || 0,
       mode: session.mode || 'video',
@@ -923,8 +914,8 @@ class PersistentPlayerManager {
       repeat: session.repeat || 'off',
       playbackRate: session.playbackRate || 1,
     });
-    this.activateEngineForItem(session.currentItem, session.mode || 'video', session.currentTime || 0, false);
-    this.updateMediaSessionMetadata(session.currentItem);
+    this.activateEngineForItem(current, session.mode || 'video', session.currentTime || 0, false);
+    this.updateMediaSessionMetadata(current);
   }
 
   private persistSession(): void {

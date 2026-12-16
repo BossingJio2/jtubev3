@@ -9,7 +9,6 @@ export const SearchView: React.FC = () => {
   const { route, settings } = useApp();
   const q = route.params.get('q') || '';
   const [kind, setKind] = useState<MediaKind | 'all'>(route.params.get('kind') === 'video' ? 'video' : 'music');
-  const [provider, setProvider] = useState<'all' | 'youtube' | 'audius' | 'archive'>('all');
   const [items, setItems] = useState<MediaItem[]>([]);
   const [providersUsed, setProvidersUsed] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -20,7 +19,7 @@ export const SearchView: React.FC = () => {
     let active = true;
     setLoading(true);
     contentRegistry
-      .search(q, kind, settings, provider)
+      .search(q, kind, settings)
       .then((res) => {
         if (active) {
           setItems(res.items);
@@ -34,7 +33,7 @@ export const SearchView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [q, kind, provider, settings]);
+  }, [q, kind, settings]);
 
   return (
     <div className="space-y-6 pb-8">
@@ -54,17 +53,7 @@ export const SearchView: React.FC = () => {
           <Filter className="w-4 h-4 jtube-muted" />
           {(['all','music','video','podcast'] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>setKind(k)} className="jtube-chip">{({all:'All',music:'Songs',video:'Videos',podcast:'Podcasts'})[k]}</button>)}
 
-          <select
-            value={provider}
-            onChange={(e) => setProvider(e.target.value as 'all' | 'youtube' | 'audius' | 'archive')}
-            className="px-3 py-1.5 rounded-xl jtube-surface-2 border text-xs bg-transparent"
-            aria-label="Filter by provider"
-          >
-            <option value="all" className="bg-slate-900">All Sources</option>
-            <option value="audius" className="bg-slate-900">Audius Music</option>
-            <option value="youtube" className="bg-slate-900">YouTube</option>
-            <option value="archive" className="bg-slate-900">Internet Archive</option>
-          </select>
+          <span className="text-xs jtube-muted">YouTube / Music</span>
         </div>
       </div>
 
@@ -80,7 +69,7 @@ export const SearchView: React.FC = () => {
       ) : items.length === 0 ? (
         <div className="rounded-2xl jtube-surface border p-10 text-center space-y-2">
           <p className="font-semibold">No results matched your query.</p>
-          <p className="text-xs jtube-muted">Try another keyword, switch source filter, or paste a direct YouTube link.</p>
+          <p className="text-xs jtube-muted">Try another keyword, configure a YouTube API key in Settings, or paste a YouTube / YouTube Music link.</p>
         </div>
       ) : (
         <div className={kind === 'video' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5' : 'max-w-4xl space-y-1'}>

@@ -173,7 +173,7 @@ export const SoundLabView: React.FC = () => {
             {player.activeEngine === 'youtube-iframe'
               ? 'a YouTube IFrame embed (cross-origin browser sandboxing prevents capturing audio samples from YouTube iframes).'
               : 'no active direct stream.'}{' '}
-            Play any Audius track, Internet Archive audio/video, or Local Media file to engage live EQ and analyzers!
+            YouTube embeds do not expose raw audio to Web Audio; EQ and live analyzers are unavailable for this source.
           </div>
         </div>
       )}

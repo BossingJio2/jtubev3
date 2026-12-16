@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Play, UserCheck, UserPlus } from 'lucide-react';
 import { contentRegistry } from '../../services/providers';
-import { fetchArtistBio } from '../../services/providers/itunes';
 import { playerManager } from '../../services/playerManager';
 import { useApp } from '../../state/AppContext';
 import type { ChannelOrArtistProfile } from '../../types/media';
@@ -14,17 +13,15 @@ export const ChannelArtistView: React.FC = () => {
   const fallbackName = route.params.get('name') || 'Creator';
 
   const [profile, setProfile] = useState<ChannelOrArtistProfile | null>(null);
-  const [bio, setBio] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([
-      contentRegistry.getProfile(id, settings),
-      fetchArtistBio(fallbackName),
-    ])
-      .then(async ([prof, wiki]) => {
+    setProfile(null);
+    if (!id.startsWith('youtube:')) { setLoading(false); return; }
+    contentRegistry.getProfile(id, settings)
+      .then(async (prof) => {
         if (!active) return;
         if (prof) {
           setProfile(prof);
@@ -34,14 +31,13 @@ export const ChannelArtistView: React.FC = () => {
           if (!active) return;
           setProfile({
             id,
-            provider: id.startsWith('audius:') ? 'audius' : 'youtube',
+            provider: 'youtube',
             providerId: id,
             name: fallbackName,
             avatar: searchRes.items[0]?.thumbnail || '',
             items: searchRes.items,
           });
         }
-        setBio(wiki?.summary || null);
         setLoading(false);
       })
       .catch(() => {
@@ -131,9 +127,9 @@ export const ChannelArtistView: React.FC = () => {
           </div>
         </div>
 
-        {(profile.description || bio) && (
+        {profile.description && (
           <div className="px-5 sm:px-7 pb-5 text-xs jtube-muted leading-relaxed border-t border-white/10 pt-3">
-            {profile.description || bio}
+            {profile.description}
           </div>
         )}
       </section>

@@ -117,7 +117,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     'https://invidious.nerdvpn.de',
     'https://yt.artemislena.eu',
   ],
-  preferDirectAudioStreams: true,
+  preferDirectAudioStreams: false,
   safeSearch: true,
   showUpdateNotifications: true,
   lyricsFontSize: 20,
