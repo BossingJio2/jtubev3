@@ -1,16 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AudioLines, Bookmark, Heart, ListPlus, MoreVertical, Play, Radio, Share2, SkipForward } from 'lucide-react';
 import { playerManager } from '../../services/playerManager';
-import { contentRegistry } from '../../services/providers';
 import { useApp } from '../../state/AppContext';
 import type { MediaItem } from '../../types/media';
 import { formatDuration } from '../../utils/format';
 
 interface MediaCardProps { item: MediaItem; queueContext?: MediaItem[]; compact?: boolean; }
 function useTrackPlay(item: MediaItem, queueContext: MediaItem[] | undefined, music: boolean) {
-  const { navigate, player } = useApp();
+  const { navigate, player, route, settings } = useApp();
   return () => {
     if (player.currentItem?.id === item.id) { playerManager.togglePlayPause(); return; }
+    if (route.name === 'search' && (music || item.kind === 'music')) {
+      void playerManager.playRadio(item, settings, 'audio');
+      return;
+    }
     const queue = queueContext?.length ? queueContext : [item];
     playerManager.playItem(item, {queue, queueIndex: Math.max(0,queue.findIndex(q=>q.id===item.id)), preferredMode: music || item.kind !== 'video' ? 'audio':'video'});
     if (!music && item.kind === 'video') navigate('watch',{v:item.id});
@@ -30,7 +33,7 @@ const TrackMenu: React.FC<{item:MediaItem}> = ({item}) => {
   const actions = [
     {label:'Play next',icon:SkipForward,run:()=>{playerManager.addToQueue(item,true);showToast('Added to play next');}},
     {label:'Add to queue',icon:ListPlus,run:()=>{playerManager.addToQueue(item);showToast('Added to queue');}},
-    {label:'Start radio',icon:Radio,run:async()=>{try{const related=await contentRegistry.getRelated(item,settings);const queue=[item,...related.filter(x=>x.id!==item.id)];await playerManager.playItem(item,{queue,queueIndex:0,preferredMode:'audio'});}catch{showToast('Radio unavailable');}}},
+    {label:'Start radio',icon:Radio,run:()=>playerManager.playRadio(item,settings,'audio')},
     {label:'Save to playlist',icon:ListPlus,run:()=>{setNowPlayingOpen(false);setPlaylistPickerItem(item);}},
     {label:liked.some(x=>x.id===item.id)?'Remove from liked':'Like',icon:Heart,run:()=>toggleLike(item)},
     {label:watchLater.some(x=>x.id===item.id)?'Remove from saved':'Watch later',icon:Bookmark,run:()=>toggleWatchLater(item)},

@@ -1,6 +1,7 @@
 import type { AppSettings, MediaItem, PlaybackMode, RepeatMode, SavedPlaybackSession } from '../types/media';
 import { audioEngine } from './audioEngine';
-import { isYouTubeMedia } from './providers';
+import { contentRegistry, isYouTubeMedia } from './providers';
+import { appendRelatedTracks } from './radioQueue';
 
 const cleanMedia = (item: MediaItem): MediaItem => ({ ...item, audioStreamUrl: undefined, videoStreamUrl: undefined, audioStreams: undefined, videoStreams: undefined, isLocal: false, supportsWebAudioDsp: false, supportsTrueAudioOnly: false, externalUrl: `https://www.youtube.com/watch?v=${item.youtubeId}` });
 import { resolveYouTubeDetails } from './providers/youtube';
@@ -12,6 +13,7 @@ export interface PlayerSnapshot {
   currentItem: MediaItem | null;
   queue: MediaItem[];
   queueIndex: number;
+  radioLoading: boolean;
   isPlaying: boolean;
   isBuffering: boolean;
   currentTime: number;
@@ -123,6 +125,8 @@ class PersistentPlayerManager {
   private stallCounter = 0;
   private lastPolledTime = 0;
   private retryCount = 0;
+  private playRequest = 0;
+  private radioRequest = 0;
   private sleepInterval: number | null = null;
   private sleepTotalSec = 0;
   private sleepFadeBaseVolume = 0.85;
@@ -132,6 +136,7 @@ class PersistentPlayerManager {
     currentItem: null,
     queue: [],
     queueIndex: -1,
+    radioLoading: false,
     isPlaying: false,
     isBuffering: false,
     currentTime: 0,
@@ -336,6 +341,8 @@ class PersistentPlayerManager {
     }
   ): Promise<void> {
     if (!isYouTubeMedia(item)) return;
+    const request = ++this.playRequest;
+    ++this.radioRequest;
     item = cleanMedia(item);
     const autoplay = options?.autoplay ?? true;
     const queue = (options?.queue ?? (this.state.queue.some(q => q.id === item.id) ? this.state.queue : [item, ...this.state.queue])).filter(isYouTubeMedia).map(cleanMedia);
@@ -355,6 +362,7 @@ class PersistentPlayerManager {
       currentItem: item,
       queue,
       queueIndex,
+      radioLoading: false,
       mode: targetMode,
       currentTime: options?.startTime ?? 0,
       duration: item.duration || 0,
@@ -382,6 +390,7 @@ class PersistentPlayerManager {
       }
     }
 
+    if (request !== this.playRequest) return;
     enriched = cleanMedia(enriched);
     // Update item in state & queue with enriched metadata
     const nextQueue = this.state.queue.map((q) => (q.id === enriched.id ? enriched : q));
@@ -390,6 +399,28 @@ class PersistentPlayerManager {
     await this.activateEngineForItem(enriched, targetMode, options?.startTime ?? 0, autoplay);
     this.updateMediaSessionMetadata(enriched);
     this.persistSession();
+  }
+
+  /** Starts the selected song immediately and fills Up Next from related tracks, not the search page. */
+  async playRadio(item: MediaItem, settings: AppSettings, mode: PlaybackMode = 'audio'): Promise<void> {
+    if (!isYouTubeMedia(item)) return;
+    const seed: MediaItem = { ...item, kind: mode === 'audio' ? 'music' : item.kind };
+    const playback = this.playItem(seed, { queue: [seed], queueIndex: 0, preferredMode: mode });
+    const request = this.radioRequest;
+    this.updateState({ radioLoading: true });
+    try {
+      const related = await contentRegistry.getRelated(seed, settings);
+      if (request !== this.radioRequest) return;
+      // Merge into the live queue so Play next/Add to queue actions during the request survive.
+      const queue = appendRelatedTracks(seed, this.state.queue, related).map(cleanMedia);
+      this.updateState({ queue });
+      this.persistSession();
+    } catch {
+      // The selected track remains playable even if the recommendation provider is offline.
+    } finally {
+      if (request === this.radioRequest) this.updateState({ radioLoading: false });
+    }
+    await playback;
   }
 
   private stopAllEngines(): void {
@@ -791,8 +822,9 @@ class PersistentPlayerManager {
   }
 
   clearQueue(): void {
+    ++this.radioRequest;
     const cur = this.state.currentItem;
-    this.updateState({ queue: cur ? [cur] : [], queueIndex: cur ? 0 : -1 });
+    this.updateState({ queue: cur ? [cur] : [], queueIndex: cur ? 0 : -1, radioLoading: false });
     this.persistSession();
   }
 
@@ -898,11 +930,14 @@ class PersistentPlayerManager {
 
   restoreSession(session: SavedPlaybackSession): void {
     if (!session.currentItem || !isYouTubeMedia(session.currentItem)) return;
+    ++this.playRequest;
+    ++this.radioRequest;
     const current = cleanMedia(session.currentItem);
     const queue = (session.queue || [current]).filter(isYouTubeMedia).map(cleanMedia);
     if (!queue.some(q => q.id === current.id)) queue.unshift(current);
     this.updateState({
       currentItem: current,
+      radioLoading: false,
       queue,
       queueIndex: Math.max(0, queue.findIndex(q => q.id === current.id)),
       currentTime: session.currentTime || 0,

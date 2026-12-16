@@ -1,5 +1,6 @@
 import type { AppSettings, ChannelOrArtistProfile, MediaItem, MediaKind } from '../../types/media';
 import { filterMediaFeed } from '../privacyFilter';
+import { appendRelatedTracks } from '../radioQueue';
 import { youtubeProvider } from './youtube';
 
 export interface UnifiedSearchResult {
@@ -97,7 +98,16 @@ export const contentRegistry = {
   },
   async getRelated(item: MediaItem, settings: AppSettings): Promise<MediaItem[]> {
     if (!isYouTubeMedia(item)) return [];
-    return youtubeOnly(await youtubeProvider.getRelated!(item, settings), settings).filter(i => i.id !== item.id);
+    const related = youtubeOnly(await youtubeProvider.getRelated!(item, settings), settings);
+    if (item.kind !== 'music') return related.filter(i => i.id !== item.id);
+    let distinct = appendRelatedTracks(item, [item], related).slice(1);
+    if (distinct.length < 5) {
+      const artist = item.artistOrChannel.replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+      const query = [artist, item.genre, 'similar songs'].filter(Boolean).join(' ');
+      const extra = youtubeOnly(await youtubeProvider.search({ query, kind: 'music', limit: 24, settings }), settings);
+      distinct = appendRelatedTracks(item, [item, ...distinct], extra).slice(1);
+    }
+    return distinct;
   },
   async getProfile(channelId: string, settings: AppSettings): Promise<ChannelOrArtistProfile | null> {
     if (!channelId.startsWith('youtube:')) return null;

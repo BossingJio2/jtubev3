@@ -70,6 +70,7 @@ export const QueueDrawer: React.FC<{embedded?:boolean}> = ({embedded=false}) => 
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        {player.radioLoading && <p role="status" className="text-xs jtube-muted px-3 py-3">Finding related songs for Up Next…</p>}
         {player.queue.length === 0 && (
           <p className="text-center text-sm jtube-muted py-12">Your queue is empty.</p>
         )}
