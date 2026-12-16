@@ -5,7 +5,8 @@ import {
   FolderHeart,
   Home,
   Menu,
-  Music,
+  Plus,
+  Tv,
   Settings,
   Sliders,
   Sparkles,
@@ -13,22 +14,23 @@ import {
 import { useApp, type RouteName } from '../../state/AppContext';
 
 const NAV_ITEMS: Array<{ route: RouteName; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { route: 'home', label: 'Video Home', icon: Home },
-  { route: 'music', label: 'JTube Music', icon: Music },
+  { route: 'home', label: 'Home', icon: Home },
+  { route: 'explore', label: 'Explore', icon: Compass },
+  { route: 'library', label: 'Library', icon: FolderHeart },
+  { route: 'videos', label: 'Videos', icon: Tv },
   { route: 'modes', label: 'Smart Modes', icon: Sparkles },
-  { route: 'library', label: 'Your Library', icon: FolderHeart },
   { route: 'sound-lab', label: 'Sound Lab', icon: Sliders },
   { route: 'insights', label: 'Insights', icon: Activity },
   { route: 'settings', label: 'Settings', icon: Settings },
 ];
 
 export const Sidebar: React.FC = () => {
-  const { route, navigate, sidebarCollapsed, setSidebarCollapsed, subscriptions, playlists } = useApp();
+  const { route, navigate, sidebarCollapsed, setSidebarCollapsed, subscriptions, playlists, createPlaylist, showToast } = useApp();
 
   return (
     <aside
-      className={`hidden md:flex flex-col shrink-0 jtube-surface border-r transition-all duration-200 ${
-        sidebarCollapsed ? 'w-[72px]' : 'w-60'
+      className={`hidden md:flex sticky top-0 h-screen flex-col shrink-0 jtube-sidebar border-r transition-all duration-200 ${
+        sidebarCollapsed ? 'w-[72px]' : 'w-[240px]'
       }`}
       aria-label="Primary Navigation"
     >
@@ -43,7 +45,7 @@ export const Sidebar: React.FC = () => {
           {!sidebarCollapsed && (
             <div className="text-left leading-none">
               <span className="font-extrabold text-lg tracking-tight">JTube</span>
-              <span className="block text-[10px] jtube-muted">Video &amp; Music</span>
+              <span className="block text-[10px] jtube-muted">Music</span>
             </div>
           )}
         </button>
@@ -59,7 +61,7 @@ export const Sidebar: React.FC = () => {
 
       <nav className="p-2.5 space-y-1 flex-1 overflow-y-auto">
         {NAV_ITEMS.map(({ route: r, label, icon: Icon }) => {
-          const active = route.name === r || (r === 'home' && route.name === 'watch');
+          const active = route.name === r || (r === 'home' && route.name === 'music') || (r === 'videos' && route.name === 'watch');
           return (
             <button
               key={r}
@@ -68,11 +70,11 @@ export const Sidebar: React.FC = () => {
               title={label}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
                 active
-                  ? 'jtube-accent-bg text-white shadow-md'
+                  ? 'jtube-nav-active'
                   : 'jtube-muted hover:text-white hover:bg-white/5'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon className="w-5 h-5 shrink-0" />
               {!sidebarCollapsed && <span className="truncate">{label}</span>}
             </button>
           );
@@ -81,6 +83,13 @@ export const Sidebar: React.FC = () => {
         {!sidebarCollapsed && (
           <>
             <div className="pt-4 mt-4 border-t border-white/10">
+              <button type="button" onClick={async () => {
+                const name = window.prompt('Playlist name');
+                if (!name?.trim()) return;
+                const pl = await createPlaylist(name.trim());
+                showToast('Playlist created');
+                navigate('library', { tab: 'playlists', id: pl.id });
+              }} className="w-full flex items-center justify-center gap-2 rounded-full jtube-surface-2 px-3 py-2.5 mb-4 text-sm font-semibold"><Plus className="w-4 h-4" /> New playlist</button>
               <p className="px-3 text-[11px] font-semibold uppercase tracking-wider jtube-muted mb-1.5">
                 Playlists ({playlists.length})
               </p>

@@ -13,10 +13,10 @@ import { PersistentPlayerDock } from './components/player/PersistentPlayerDock';
 import { QueueDrawer } from './components/player/QueueDrawer';
 import { SleepTimerModal } from './components/player/SleepTimerModal';
 import { HomeView } from './components/views/HomeView';
+import { MusicHomeView } from './components/views/MusicHomeView';
 import { AppProvider, useApp } from './state/AppContext';
 
 const WatchView = lazy(() => import('./components/views/WatchView').then((m) => ({ default: m.WatchView })));
-const MusicHomeView = lazy(() => import('./components/views/MusicHomeView').then((m) => ({ default: m.MusicHomeView })));
 const SearchView = lazy(() => import('./components/views/SearchView').then((m) => ({ default: m.SearchView })));
 const ChannelArtistView = lazy(() => import('./components/views/ChannelArtistView').then((m) => ({ default: m.ChannelArtistView })));
 const LibraryView = lazy(() => import('./components/views/LibraryView').then((m) => ({ default: m.LibraryView })));
@@ -61,13 +61,16 @@ const ViewRouter: React.FC = () => {
     case 'watch':
       return <WatchView />;
     case 'music':
+    case 'explore':
       return <MusicHomeView />;
+    case 'videos':
+      return <HomeView />;
     case 'search':
       return <SearchView />;
     case 'channel':
       return <ChannelArtistView />;
     case 'library':
-      return <LibraryView />;
+      return <LibraryView key={route.params.toString()} />;
     case 'modes':
       return <SmartModesView />;
     case 'sound-lab':
@@ -78,7 +81,7 @@ const ViewRouter: React.FC = () => {
       return <SettingsView />;
     case 'home':
     default:
-      return <HomeView />;
+      return <MusicHomeView />;
   }
 };
 
@@ -94,7 +97,7 @@ const AppShell: React.FC = () => {
         <UpdateBanner />
 
         <main
-          className={`flex-1 px-3 sm:px-6 pt-5 max-w-[1600px] w-full mx-auto ${
+          className={`flex-1 px-3 sm:px-6 pt-5 max-w-[1500px] w-full mx-auto ${
             player.currentItem ? 'pb-36 md:pb-24' : 'pb-20 md:pb-8'
           }`}
         >

@@ -3,19 +3,20 @@ import { Filter, Search } from 'lucide-react';
 import { contentRegistry } from '../../services/providers';
 import { useApp } from '../../state/AppContext';
 import type { MediaItem, MediaKind } from '../../types/media';
-import { MediaCard } from '../media/MediaCard';
+import { MediaCard, TrackRow } from '../media/MediaCard';
 
 export const SearchView: React.FC = () => {
   const { route, settings } = useApp();
   const q = route.params.get('q') || '';
-  const [kind, setKind] = useState<MediaKind | 'all'>('all');
+  const [kind, setKind] = useState<MediaKind | 'all'>(route.params.get('kind') === 'video' ? 'video' : 'music');
   const [provider, setProvider] = useState<'all' | 'youtube' | 'audius' | 'archive'>('all');
   const [items, setItems] = useState<MediaItem[]>([]);
   const [providersUsed, setProvidersUsed] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => { setKind(route.params.get('kind') === 'video' ? 'video' : 'music'); }, [q, route.params.get('kind')]);
   useEffect(() => {
-    if (!q.trim()) return;
+    if (!q.trim()) { setItems([]); return; }
     let active = true;
     setLoading(true);
     contentRegistry
@@ -37,7 +38,7 @@ export const SearchView: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 jtube-surface border rounded-2xl p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3">
         <div>
           <h1 className="text-xl font-bold flex items-center gap-2">
             <Search className="w-5 h-5 jtube-accent-text" />
@@ -51,16 +52,7 @@ export const SearchView: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="w-4 h-4 jtube-muted" />
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value as MediaKind | 'all')}
-            className="px-3 py-1.5 rounded-xl jtube-surface-2 border text-xs bg-transparent"
-            aria-label="Filter by media type"
-          >
-            <option value="all" className="bg-slate-900">All Types</option>
-            <option value="video" className="bg-slate-900">Videos</option>
-            <option value="music" className="bg-slate-900">Music</option>
-          </select>
+          {(['all','music','video','podcast'] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>setKind(k)} className="jtube-chip">{({all:'All',music:'Songs',video:'Videos',podcast:'Podcasts'})[k]}</button>)}
 
           <select
             value={provider}
@@ -91,10 +83,8 @@ export const SearchView: React.FC = () => {
           <p className="text-xs jtube-muted">Try another keyword, switch source filter, or paste a direct YouTube link.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {items.map((item) => (
-            <MediaCard key={item.id} item={item} queueContext={items} />
-          ))}
+        <div className={kind === 'video' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5' : 'max-w-4xl space-y-1'}>
+          {items.map(item => kind === 'video' ? <MediaCard key={item.id} item={item} queueContext={items}/> : <TrackRow key={item.id} item={item} queueContext={items}/>)}
         </div>
       )}
     </div>

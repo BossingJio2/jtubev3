@@ -33,9 +33,9 @@ globalThis.ResizeObserver = class ResizeObserver {
 };
 
 describe('App root integration', () => {
-  it('renders JTube navigation, search bar, and Home hero', async () => {
+  it('renders JTube navigation, search bar, and music Home', async () => {
     render(<App />);
-    expect(await screen.findByPlaceholderText(/Search videos, songs, artists/i)).toBeInTheDocument();
-    expect(screen.getByText(/Your Media. Your Rhythm. Your Experience./i)).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText(/Search songs, albums, artists/i)).toBeInTheDocument();
+    expect(screen.getByText(/Quick picks/i)).toBeInTheDocument();
   });
 });

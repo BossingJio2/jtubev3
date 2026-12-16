@@ -8,6 +8,8 @@ JTube is a production-ready, unified video and music streaming Progressive Web A
 
 ## Key Features
 
+- **Music-first interface:** Home, Explore, Library, mood chips, Quick picks, history-based Listen again, playlist shelves, track menus, music search rows, and a Now Playing screen with Up next, Lyrics and Related tabs. The original video home remains accessible under Videos. Discovery uses the existing configured providers; charts and new-release shortcuts are search-based, not official YouTube Music charts. No YouTube account synchronization is provided.
+
 - **Unified Video & Music Modes:** Switch seamlessly between **JTube Video** and **JTube Music**, or toggle Audio/Video playback mid-track while preserving timestamps, queue, volume, and playback speed.
 - **Real Content Integrations (Zero Fake Listings):**
   - **YouTube IFrame Player API** + optional user-supplied **YouTube Data API v3** key + configurable **Piped / Invidious** public API failover + YouTube oEmbed.

@@ -17,6 +17,8 @@ import { extractAccentFromArtwork } from '../services/smartFeatures';
 
 export type RouteName =
   | 'home'
+  | 'explore'
+  | 'videos'
   | 'watch'
   | 'music'
   | 'search'
@@ -37,7 +39,7 @@ function parseHashRoute(): ParsedRoute {
   const cleaned = raw.startsWith('#') ? raw.slice(1) : raw;
   const [pathPart, queryPart = ''] = cleaned.split('?');
   const seg = pathPart.replace(/^\/+/, '').split('/')[0] || 'home';
-  const valid: RouteName[] = ['home', 'watch', 'music', 'search', 'channel', 'library', 'modes', 'sound-lab', 'insights', 'settings'];
+  const valid: RouteName[] = ['home', 'explore', 'videos', 'watch', 'music', 'search', 'channel', 'library', 'modes', 'sound-lab', 'insights', 'settings'];
   const name = (valid.includes(seg as RouteName) ? seg : 'home') as RouteName;
   return { name, params: new URLSearchParams(queryPart) };
 }

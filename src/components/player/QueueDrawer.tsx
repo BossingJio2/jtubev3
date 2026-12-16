@@ -4,15 +4,15 @@ import { playerManager } from '../../services/playerManager';
 import { useApp } from '../../state/AppContext';
 import { formatDuration } from '../../utils/format';
 
-export const QueueDrawer: React.FC = () => {
+export const QueueDrawer: React.FC<{embedded?:boolean}> = ({embedded=false}) => {
   const { player, queueOpen, setQueueOpen, createPlaylist } = useApp();
   const [dragIdx, setDragIdx] = useState<number | null>(null);
 
-  if (!queueOpen) return null;
+  if (!queueOpen && !embedded) return null;
 
   return (
     <aside
-      className="fixed top-0 right-0 bottom-20 w-full max-w-sm z-40 jtube-glass border-l shadow-2xl flex flex-col"
+      className={embedded ? 'h-full w-full flex flex-col' : 'fixed top-0 right-0 bottom-20 w-full max-w-sm z-40 jtube-glass border-l shadow-2xl flex flex-col'}
       aria-label="Playback Queue"
     >
       <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
@@ -37,14 +37,14 @@ export const QueueDrawer: React.FC = () => {
           >
             <Repeat className="w-4 h-4" />
           </button>
-          <button
+          {!embedded && <button
             type="button"
             onClick={() => setQueueOpen(false)}
             className="p-1.5 rounded-lg jtube-muted hover:text-white"
             aria-label="Close queue"
           >
             <X className="w-4 h-4" />
-          </button>
+          </button>}
         </div>
       </div>
 

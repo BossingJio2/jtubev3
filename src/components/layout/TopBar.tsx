@@ -4,9 +4,8 @@ import {
   Download,
   EyeOff,
   Mic,
-  Music,
   Search,
-  Tv,
+  Settings,
   Upload,
   WifiOff,
   X,
@@ -64,7 +63,7 @@ export const TopBar: React.FC = () => {
       navigate('watch', { v: `youtube:${ytId}` });
       return;
     }
-    navigate('search', { q: trimmed });
+    navigate('search', { q: trimmed, kind: route.name === 'videos' ? 'video' : 'music' });
   };
 
   const startVoiceSearch = () => {
@@ -95,7 +94,7 @@ export const TopBar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 jtube-glass border-b px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+    <header className="sticky top-0 z-30 h-16 jtube-topbar px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
       {/* Mobile Brand */}
       <button
         type="button"
@@ -106,36 +105,14 @@ export const TopBar: React.FC = () => {
         <img src="./icons/jtube-logo.svg" alt="JTube" className="w-8 h-8 rounded-lg" />
       </button>
 
-      {/* Video / Music Mode Pill */}
-      <div className="hidden sm:flex items-center p-1 rounded-full jtube-surface-2 border shrink-0">
-        <button
-          type="button"
-          onClick={() => navigate('home')}
-          className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition ${
-            route.name === 'home' || route.name === 'watch' ? 'jtube-accent-bg text-white' : 'jtube-muted hover:text-white'
-          }`}
-        >
-          <Tv className="w-3.5 h-3.5" /> Video
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('music')}
-          className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition ${
-            route.name === 'music' ? 'jtube-accent-bg text-white' : 'jtube-muted hover:text-white'
-          }`}
-        >
-          <Music className="w-3.5 h-3.5" /> Music
-        </button>
-      </div>
-
       {/* Search + Autocomplete */}
-      <div className="relative flex-1 max-w-xl">
+      <div className="relative flex-1 max-w-[560px]">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             submitSearch(query);
           }}
-          className="flex items-center jtube-surface-2 border rounded-full px-3.5 py-1.5 focus-within:ring-2 focus-within:ring-rose-500/50"
+          className="flex items-center jtube-surface-2 border rounded-lg px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-rose-500/50"
         >
           <Search className="w-4 h-4 jtube-muted shrink-0" />
           <input
@@ -144,7 +121,7 @@ export const TopBar: React.FC = () => {
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 180)}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search videos, songs, artists, or paste YouTube URL..."
+            placeholder="Search songs, albums, artists, podcasts"
             className="w-full bg-transparent px-2.5 text-sm focus:outline-none"
             aria-label="Search JTube"
           />
@@ -247,6 +224,7 @@ export const TopBar: React.FC = () => {
           <span>Ctrl+K</span>
         </button>
 
+        <button type="button" onClick={() => navigate('settings')} title="Settings" aria-label="Settings" className="hidden sm:flex p-2 rounded-full jtube-surface-2"><Settings className="w-4 h-4" /></button>
         {installPrompt && (
           <button
             type="button"

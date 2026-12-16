@@ -45,7 +45,7 @@ export const MiniPlayerBar: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-0 inset-x-0 z-50 jtube-glass border-t px-3 sm:px-5 pt-1.5 pb-2 sm:pb-2.5 shadow-2xl"
+      className="fixed bottom-0 inset-x-0 z-50 jtube-playerbar border-t px-3 sm:px-5 pt-1.5 pb-2 sm:pb-2.5 shadow-2xl"
       role="region"
       aria-label="Persistent Media Player"
     >
@@ -145,7 +145,7 @@ export const MiniPlayerBar: React.FC = () => {
             type="button"
             onClick={() => playerManager.prevTrack()}
             aria-label="Previous track"
-            className="p-2 rounded-full hover:bg-white/10 transition"
+            className="p-2 rounded-full hover:bg-white/10 transition hidden sm:block"
           >
             <SkipBack className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
@@ -154,7 +154,7 @@ export const MiniPlayerBar: React.FC = () => {
             type="button"
             onClick={() => playerManager.togglePlayPause()}
             aria-label={player.isPlaying ? 'Pause' : 'Play'}
-            className="w-10 h-10 rounded-full jtube-accent-bg text-white flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition"
+            className="w-10 h-10 rounded-full jtube-play-button flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition"
           >
             {player.isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
           </button>
@@ -190,7 +190,7 @@ export const MiniPlayerBar: React.FC = () => {
                 ? 'True Audio-Only Mode active (reduced bandwidth + Web Audio DSP)'
                 : 'Switch between Audio and Video mode'
             }
-            className="px-2.5 py-1.5 rounded-full text-xs font-medium border jtube-surface-2 hover:bg-white/10 flex items-center gap-1.5 transition"
+            className="hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-medium border jtube-surface-2 hover:bg-white/10 items-center gap-1.5 transition"
           >
             {player.mode === 'audio' ? (
               <>

@@ -22,13 +22,13 @@ export const PersistentPlayerDock: React.FC = () => {
 
   const isVideoEngine = player.activeEngine === 'html-video' || player.activeEngine === 'youtube-iframe';
   const showInWatch = route.name === 'watch' && !nowPlayingOpen && player.mode === 'video';
-  const showInNowPlaying = nowPlayingOpen && player.mode === 'video';
+  const showInNowPlaying = nowPlayingOpen && (player.mode === 'video' || player.activeEngine === 'youtube-iframe');
   const showFloatingMini =
     !showInWatch &&
     !showInNowPlaying &&
     floatingMiniVideo &&
     player.currentItem !== null &&
-    player.mode === 'video' &&
+    (player.mode === 'video' || player.activeEngine === 'youtube-iframe') &&
     isVideoEngine;
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export const PersistentPlayerDock: React.FC = () => {
   } else if (showFloatingMini) {
     stageStyle = {
       position: 'fixed',
-      bottom: '5.75rem',
+      bottom: window.innerWidth < 768 ? '9rem' : '5.75rem',
       right: '1rem',
       width: 'min(320px, calc(100vw - 2rem))',
       aspectRatio: '16 / 9',

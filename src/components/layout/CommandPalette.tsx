@@ -30,8 +30,8 @@ export const CommandPalette: React.FC = () => {
 
   const actions = useMemo(
     () => [
-      { id: 'home', label: 'Go to JTube Video Home', icon: Home, run: () => navigate('home') },
-      { id: 'music', label: 'Go to JTube Music Mode', icon: Music, run: () => navigate('music') },
+      { id: 'home', label: 'Go to Music Home', icon: Home, run: () => navigate('home') },
+      { id: 'music', label: 'Go to Explore Music', icon: Music, run: () => navigate('explore') },
       { id: 'modes', label: 'Open Smart Modes (Smart Mix, Flow, Focus, Party, Time Machine)', icon: Sparkles, run: () => navigate('modes') },
       { id: 'soundlab', label: 'Open Sound Lab (Equalizer & Audio DSP)', icon: Sliders, run: () => navigate('sound-lab') },
       { id: 'library', label: 'Open Your Library & Playlists', icon: FolderHeart, run: () => navigate('library') },

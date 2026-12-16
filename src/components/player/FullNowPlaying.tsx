@@ -24,6 +24,10 @@ import { playerManager } from '../../services/playerManager';
 import { useApp } from '../../state/AppContext';
 import { formatDuration } from '../../utils/format';
 import { LyricsPanel } from './LyricsPanel';
+import { QueueDrawer } from './QueueDrawer';
+import { contentRegistry } from '../../services/providers';
+import { TrackRow } from '../media/MediaCard';
+import type { MediaItem } from '../../types/media';
 
 export const FullNowPlaying: React.FC = () => {
   const {
@@ -36,9 +40,19 @@ export const FullNowPlaying: React.FC = () => {
     setSleepModalOpen,
     setShareItem,
     navigate,
+    settings,
   } = useApp();
 
-  const [tab, setTab] = useState<'player' | 'lyrics'>('player');
+  const [tab, setTab] = useState<'player' | 'lyrics' | 'related'>('player');
+  const [related, setRelated] = useState<MediaItem[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
+  useEffect(() => {
+    if (!nowPlayingOpen || tab !== 'related' || !player.currentItem) return;
+    let active = true;
+    setRelated([]); setRelatedLoading(true);
+    contentRegistry.getRelated(player.currentItem, settings).then(items => { if(active) setRelated(items); }).catch(()=>{}).finally(()=>{if(active)setRelatedLoading(false);});
+    return () => {active=false;};
+  },[nowPlayingOpen,tab,player.currentItem?.id,settings]);
   const [partyCanvasRef, setPartyCanvasRef] = useState<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -75,7 +89,7 @@ export const FullNowPlaying: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-[#07090f]/95 backdrop-blur-2xl flex flex-col overflow-y-auto"
+      className="fixed inset-0 z-[60] jtube-now-playing flex flex-col overflow-y-auto"
       role="dialog"
       aria-label="Full-Screen Now Playing"
     >
@@ -98,7 +112,7 @@ export const FullNowPlaying: React.FC = () => {
               player.mode === 'audio' ? 'jtube-accent-bg text-white' : 'jtube-muted hover:text-white'
             }`}
           >
-            <AudioLines className="w-3.5 h-3.5" /> Audio
+            <AudioLines className="w-3.5 h-3.5" /> Song
           </button>
           <button
             type="button"
@@ -114,7 +128,7 @@ export const FullNowPlaying: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setTab(tab === 'player' ? 'lyrics' : 'player')}
+            onClick={() => setTab(tab === 'lyrics' ? 'player' : 'lyrics')}
             className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border border-white/10 ${
               tab === 'lyrics' ? 'jtube-accent-bg text-white' : 'hover:bg-white/10'
             }`}
@@ -139,10 +153,10 @@ export const FullNowPlaying: React.FC = () => {
       <div className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
         {/* Left: Artwork or Live Video Stage */}
         <div className="flex flex-col items-center w-full">
-          {player.mode === 'video' ? (
+          {(player.mode === 'video' || player.activeEngine === 'youtube-iframe') ? (
             <div id="jtube-nowplaying-stage" className="w-full aspect-video rounded-2xl bg-black border border-white/10 overflow-hidden shadow-2xl" />
           ) : (
-            <div className="relative w-full max-w-sm aspect-square rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-slate-900">
+            <div className="relative w-full max-w-[460px] aspect-square rounded-lg overflow-hidden shadow-2xl border border-white/10 bg-slate-900">
               {item.artworkLarge || item.thumbnail ? (
                 <img src={item.artworkLarge || item.thumbnail} alt={item.title} className="w-full h-full object-cover" />
               ) : (
@@ -177,7 +191,9 @@ export const FullNowPlaying: React.FC = () => {
         </div>
 
         {/* Right: Controls OR Lyrics */}
-        {tab === 'lyrics' ? (
+        <div className="w-full min-w-0 space-y-5 self-start">
+          <div className="grid grid-cols-3 border-b border-white/10">{(['player','lyrics','related'] as const).map(t=><button key={t} type="button" onClick={()=>setTab(t)} className={'py-3 text-sm uppercase tracking-wide font-semibold border-b-2 '+(t===tab?'border-current':'border-transparent jtube-muted')}>{t==='player'?'Up next':t}</button>)}</div>
+        {tab === 'related' ? <div className="space-y-1 max-h-[60vh] overflow-auto">{relatedLoading?<p className="jtube-muted text-sm">Loading related tracks…</p>:related.length?related.map(track=><TrackRow key={track.id} item={track} queueContext={related}/>):<p className="jtube-muted text-sm">No related tracks found.</p>}</div> : tab === 'lyrics' ? (
           <div className="h-[62vh] rounded-2xl jtube-surface border overflow-hidden">
             <LyricsPanel embedded />
           </div>
@@ -200,7 +216,7 @@ export const FullNowPlaying: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShareItem(item)}
+                  onClick={() => {setNowPlayingOpen(false);setShareItem(item);}}
                   className="p-2.5 rounded-full hover:bg-white/10 jtube-muted"
                   aria-label="Share"
                 >
@@ -248,7 +264,7 @@ export const FullNowPlaying: React.FC = () => {
               <button
                 type="button"
                 onClick={() => playerManager.togglePlayPause()}
-                className="w-16 h-16 rounded-full jtube-accent-bg text-white flex items-center justify-center shadow-xl hover:scale-105 transition"
+                className="w-16 h-16 rounded-full jtube-play-button flex items-center justify-center shadow-xl hover:scale-105 transition"
                 aria-label={player.isPlaying ? 'Pause' : 'Play'}
               >
                 {player.isPlaying ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7 ml-1" />}
@@ -275,14 +291,14 @@ export const FullNowPlaying: React.FC = () => {
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
               <button
                 type="button"
-                onClick={() => setQueueOpen(true)}
+                onClick={() => {setNowPlayingOpen(false);setQueueOpen(true);}}
                 className="px-3 py-2 rounded-xl jtube-surface-2 border text-xs font-medium flex items-center gap-1.5 hover:bg-white/10"
               >
                 <ListMusic className="w-4 h-4" /> Queue ({player.queue.length})
               </button>
               <button
                 type="button"
-                onClick={() => setSleepModalOpen(true)}
+                onClick={() => {setNowPlayingOpen(false);setSleepModalOpen(true);}}
                 className="px-3 py-2 rounded-xl jtube-surface-2 border text-xs font-medium flex items-center gap-1.5 hover:bg-white/10"
               >
                 <Moon className="w-4 h-4" />
@@ -303,6 +319,8 @@ export const FullNowPlaying: React.FC = () => {
             </div>
           </div>
         )}
+        {tab === 'player' && <div className="h-[300px] overflow-hidden rounded-lg border jtube-surface"><QueueDrawer embedded/></div>}
+        </div>
       </div>
     </div>
   );
