@@ -25,7 +25,7 @@ import {
   importPlaylistFromText,
 } from '../../services/smartFeatures';
 import { useApp } from '../../state/AppContext';
-import type { MediaItem, Playlist } from '../../types/media';
+import type { Playlist } from '../../types/media';
 import { formatDuration } from '../../utils/format';
 import { MediaCard } from '../media/MediaCard';
 

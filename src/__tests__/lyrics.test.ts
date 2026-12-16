@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { getActiveLyricState, parseLrcLyrics } from '../services/lyrics';
+import { getActiveLyricState, parseLrcLyrics, getLyricsTrackInfo, formatImportedLyrics } from '../services/lyrics';
+
+import type { MediaItem } from '../types/media';
+const item: MediaItem = { id: 'youtube:jNQXAC9IVRw', provider: 'youtube', providerId: 'jNQXAC9IVRw', youtubeId: 'jNQXAC9IVRw', kind: 'music', title: 'Artist - Song (Official Music Video)', artistOrChannel: 'Channel', duration: 100, thumbnail: '', supportsWebAudioDsp: false, supportsTrueAudioOnly: false };
+
+describe('lyrics lookup metadata and import', () => {
+  it('extracts artist and title from a music video', () => {
+    expect(getLyricsTrackInfo(item)).toEqual({ artist: 'Artist', title: 'Song' });
+  });
+  it('supports both plain and synchronized imported lyrics', () => {
+    expect(formatImportedLyrics('First\\nSecond'.replace('\\n', '\n'), item)?.synced).toBe(false);
+    expect(formatImportedLyrics('[00:05.00]Test line', item)?.lines[0].time).toBe(5);
+  });
+});
 
 describe('lyrics parser & synchronization', () => {
   it('parses standard and multi-timestamp LRC lines in chronological order', () => {

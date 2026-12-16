@@ -332,8 +332,8 @@ export const youtubeProvider: ContentProvider = {
     return apiCache.dedupe(`yt:search:${kind}:${cleanQ}:${limit}:${Boolean(settings.youtubeApiKey)}`, 4 * 60 * 1000, async () => {
       if (settings.youtubeApiKey) {
         try {
-          const items = await searchWithYouTubeDataApi(cleanQ, settings.youtubeApiKey, limit);
-          if (items.length > 0) return items;
+          const items = await searchWithYouTubeDataApi(cleanQ, settings.youtubeApiKey, limit, kind === 'music' ? '10' : undefined);
+          if (items.length > 0) return kind === 'music' ? items.map(item => ({ ...item, kind: 'music' as const })) : items;
         } catch {
           // Fall back to Piped/Invidious if key quota exceeded
         }

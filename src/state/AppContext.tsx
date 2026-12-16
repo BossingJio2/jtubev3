@@ -186,7 +186,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         onProgress: (item, time, deltaListenSec) => {
           if (loadedSettings.incognitoMode) return;
           dbService.recordHistory(item, time, deltaListenSec).then(() => {
-            dbService.getHistory().then(setHistory);
+            dbService.getHistory().then(entries => setHistory(entries.filter(h => h.item.provider === 'youtube')));
           });
         },
         onSaveSession: (session) => {
@@ -231,7 +231,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       onProgress: (item, time, deltaListenSec) => {
         if (settings.incognitoMode) return;
         dbService.recordHistory(item, time, deltaListenSec).then(() => {
-          dbService.getHistory().then(setHistory);
+          dbService.getHistory().then(entries => setHistory(entries.filter(h => h.item.provider === 'youtube')));
         });
       },
       onSaveSession: (session) => {

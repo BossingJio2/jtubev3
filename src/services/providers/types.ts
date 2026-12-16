@@ -27,7 +27,7 @@ export async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 8000, ini
       signal: controller.signal,
     });
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status} from ${url}`);
+      throw new Error(`HTTP ${res.status} from ${new URL(url).hostname}`);
     }
     return (await res.json()) as T;
   } finally {
