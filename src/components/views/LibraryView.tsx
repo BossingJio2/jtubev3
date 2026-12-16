@@ -27,7 +27,7 @@ import {
 import { useApp } from '../../state/AppContext';
 import type { Playlist } from '../../types/media';
 import { formatDuration } from '../../utils/format';
-import { MediaCard } from '../media/MediaCard';
+import { MediaCard, TrackRow } from '../media/MediaCard';
 
 type LibraryTab = 'playlists' | 'liked' | 'watch-later' | 'history';
 
@@ -497,7 +497,8 @@ export const LibraryView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          const updated = selectedPlaylist.items.filter((_, i) => i !== idx);
+                          const actualIndex = selectedPlaylist.items.indexOf(item);
+                          const updated = selectedPlaylist.items.filter((_, i) => i !== actualIndex);
                           updatePlaylist({ ...selectedPlaylist, items: updated });
                         }}
                         className="p-1.5 jtube-muted hover:text-rose-400"
@@ -522,7 +523,7 @@ export const LibraryView: React.FC = () => {
           {liked.length === 0 ? (
             <p className="col-span-full text-center py-12 jtube-muted text-sm">You haven’t liked any songs or videos yet.</p>
           ) : (
-            liked.map((item) => <MediaCard key={item.id} item={item} queueContext={liked} />)
+            liked.map((item) => <TrackRow key={item.id} item={item} queueContext={liked} />)
           )}
         </div>
       )}

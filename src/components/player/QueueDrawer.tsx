@@ -5,7 +5,7 @@ import { useApp } from '../../state/AppContext';
 import { formatDuration } from '../../utils/format';
 
 export const QueueDrawer: React.FC<{embedded?:boolean}> = ({embedded=false}) => {
-  const { player, queueOpen, setQueueOpen, createPlaylist } = useApp();
+  const { player, queueOpen, setQueueOpen, createPlaylist, settings, updateSettings } = useApp();
   const [dragIdx, setDragIdx] = useState<number | null>(null);
 
   if (!queueOpen && !embedded) return null;
@@ -69,6 +69,7 @@ export const QueueDrawer: React.FC<{embedded?:boolean}> = ({embedded=false}) => 
         </button>
       </div>
 
+      <label className="flex items-center justify-between px-4 py-2 border-b border-white/10 text-xs"><span>Autoplay related songs after queue ends</span><input type="checkbox" checked={settings.continuousQueue} onChange={e=>updateSettings({continuousQueue:e.target.checked})} className="accent-rose-500"/></label>
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
         {player.radioLoading && <p role="status" className="text-xs jtube-muted px-3 py-3">Finding related songs for Up Next…</p>}
         {player.queue.length === 0 && (
@@ -115,6 +116,7 @@ export const QueueDrawer: React.FC<{embedded?:boolean}> = ({embedded=false}) => 
               </button>
               <button
                 type="button"
+                disabled={isCurrent}
                 onClick={() => playerManager.removeFromQueue(idx)}
                 className="p-1.5 rounded-lg jtube-muted hover:text-rose-400"
                 aria-label="Remove from queue"

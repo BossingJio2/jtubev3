@@ -127,6 +127,7 @@ class PersistentPlayerManager {
   private retryCount = 0;
   private playRequest = 0;
   private radioRequest = 0;
+  private advancing = false;
   private sleepInterval: number | null = null;
   private sleepTotalSec = 0;
   private sleepFadeBaseVolume = 0.85;
@@ -347,7 +348,8 @@ class PersistentPlayerManager {
     const autoplay = options?.autoplay ?? true;
     const queue = (options?.queue ?? (this.state.queue.some(q => q.id === item.id) ? this.state.queue : [item, ...this.state.queue])).filter(isYouTubeMedia).map(cleanMedia);
     if (!queue.some(q => q.id === item.id)) queue.unshift(item);
-    const queueIndex = Math.max(0, queue.findIndex(q => q.id === item.id));
+    const requestedIndex = options?.queueIndex;
+    const queueIndex = requestedIndex !== undefined && queue[requestedIndex]?.id === item.id ? requestedIndex : Math.max(0, queue.findIndex(q => q.id === item.id));
 
     const targetMode: PlaybackMode =
       options?.preferredMode ??
@@ -360,6 +362,7 @@ class PersistentPlayerManager {
     this.retryCount = 0;
     this.updateState({
       currentItem: item,
+      isPlaying: false,
       queue,
       queueIndex,
       radioLoading: false,
@@ -397,6 +400,7 @@ class PersistentPlayerManager {
     this.updateState({ currentItem: enriched, queue: nextQueue, duration: enriched.duration || this.state.duration });
 
     await this.activateEngineForItem(enriched, targetMode, options?.startTime ?? 0, autoplay);
+    if (request !== this.playRequest) return;
     this.updateMediaSessionMetadata(enriched);
     this.persistSession();
   }
@@ -587,7 +591,6 @@ class PersistentPlayerManager {
         enablejsapi: 1,
         playsinline: 1,
         rel: 0,
-        modestbranding: 1,
         iv_load_policy: 3,
         origin: window.location.origin,
       },
@@ -801,6 +804,7 @@ class PersistentPlayerManager {
   }
 
   removeFromQueue(index: number): void {
+    if (index < 0 || index >= this.state.queue.length || index === this.state.queueIndex) return;
     const queue = this.state.queue.filter((_, idx) => idx !== index);
     let queueIndex = this.state.queueIndex;
     if (index < queueIndex) queueIndex--;
@@ -810,13 +814,13 @@ class PersistentPlayerManager {
   }
 
   reorderQueue(fromIndex: number, toIndex: number): void {
-    if (fromIndex === toIndex) return;
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= this.state.queue.length || toIndex >= this.state.queue.length) return;
     const queue = [...this.state.queue];
     const [moved] = queue.splice(fromIndex, 1);
     if (!moved) return;
     queue.splice(toIndex, 0, moved);
-    const currentId = this.state.currentItem?.id;
-    const newIndex = currentId ? queue.findIndex((i) => i.id === currentId) : this.state.queueIndex;
+    const oldIndex = this.state.queueIndex;
+    const newIndex = fromIndex === oldIndex ? toIndex : fromIndex < oldIndex && toIndex >= oldIndex ? oldIndex - 1 : fromIndex > oldIndex && toIndex <= oldIndex ? oldIndex + 1 : oldIndex;
     this.updateState({ queue, queueIndex: newIndex });
     this.persistSession();
   }
@@ -842,11 +846,7 @@ class PersistentPlayerManager {
 
   private handleTrackEnded(): void {
     if (this.state.repeat === 'one' && this.state.currentItem) {
-      this.seekTo(0);
-      this.togglePlayPause();
-      if (!this.state.isPlaying) {
-        this.activateEngineForItem(this.state.currentItem, this.state.mode, 0, true);
-      }
+      void this.activateEngineForItem(this.state.currentItem, this.state.mode, 0, true);
       return;
     }
     if (this.settings?.autoplay === false && this.state.repeat === 'off') {
@@ -858,7 +858,7 @@ class PersistentPlayerManager {
 
   nextTrack(): void {
     const { queue, queueIndex, shuffle, repeat } = this.state;
-    if (!queue.length) return;
+    if (!queue.length || this.advancing) return;
 
     let nextIdx = queueIndex + 1;
     if (shuffle && queue.length > 1) {
@@ -868,11 +868,34 @@ class PersistentPlayerManager {
     } else if (nextIdx >= queue.length) {
       if (repeat === 'all') nextIdx = 0;
       else {
-        this.updateState({ isPlaying: false });
+        if (this.settings?.continuousQueue && this.state.currentItem?.kind === 'music') {
+          void this.extendAndAdvance();
+        } else this.updateState({ isPlaying: false });
         return;
       }
     }
-    this.playItem(queue[nextIdx], { queue, queueIndex: nextIdx, startTime: 0, autoplay: true });
+    this.playItem(queue[nextIdx], { queue, queueIndex: nextIdx, startTime: 0, autoplay: true, preferredMode: this.state.mode });
+  }
+
+  private async extendAndAdvance(): Promise<void> {
+    const seed = this.state.currentItem;
+    const settings = this.settings;
+    if (!seed || !settings || this.advancing) return;
+    this.advancing = true;
+    const request = this.radioRequest;
+    this.updateState({ radioLoading: true });
+    try {
+      const related = await contentRegistry.getRelated(seed, settings);
+      if (request !== this.radioRequest || this.state.currentItem?.id !== seed.id) return;
+      const queue = appendRelatedTracks(seed, this.state.queue, related).map(cleanMedia);
+      const next = this.state.queueIndex + 1;
+      if (queue[next]) await this.playItem(queue[next], { queue, queueIndex: next, preferredMode: this.state.mode });
+      else this.updateState({ isPlaying: false });
+    } catch { if (request === this.radioRequest) this.updateState({ isPlaying: false }); }
+    finally {
+      this.advancing = false;
+      if (request === this.radioRequest) this.updateState({ radioLoading: false });
+    }
   }
 
   prevTrack(): void {
@@ -884,7 +907,7 @@ class PersistentPlayerManager {
     if (!queue.length) return;
     let prevIdx = queueIndex - 1;
     if (prevIdx < 0) prevIdx = repeat === 'all' ? queue.length - 1 : 0;
-    this.playItem(queue[prevIdx], { queue, queueIndex: prevIdx, startTime: 0, autoplay: true });
+    this.playItem(queue[prevIdx], { queue, queueIndex: prevIdx, startTime: 0, autoplay: true, preferredMode: this.state.mode });
   }
 
   retryCurrent(): void {
@@ -956,7 +979,7 @@ class PersistentPlayerManager {
   private persistSession(): void {
     this.onSessionSaveCallback?.({
       currentItem: this.state.currentItem,
-      queue: this.state.queue.slice(0, 100),
+      queue: this.state.queue,
       queueIndex: this.state.queueIndex,
       currentTime: this.state.currentTime,
       mode: this.state.mode,

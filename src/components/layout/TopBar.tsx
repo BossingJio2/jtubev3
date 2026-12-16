@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { contentRegistry } from '../../services/providers';
+import { extractPlaylistId } from '../../services/youtubeCatalog';
 import { extractYouTubeVideoId } from '../../services/privacyFilter';
 import { useApp } from '../../state/AppContext';
 
@@ -55,6 +56,7 @@ export const TopBar: React.FC = () => {
     setFocused(false);
     setSuggestions([]);
 
+    if (extractPlaylistId(trimmed)) { navigate('search', { q: trimmed }); return; }
     const ytId = extractYouTubeVideoId(trimmed);
     if (ytId) {
       navigate('watch', { v: `youtube:${ytId}` });

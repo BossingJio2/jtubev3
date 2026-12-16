@@ -90,7 +90,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   highContrast: false,
   reducedMotion: false,
   fontScale: 1,
-  defaultMode: 'video',
+  defaultMode: 'audio',
   defaultQuality: 'auto',
   autoplay: true,
   continuousQueue: true,
@@ -104,7 +104,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   adAndDistractionFilter: true,
   blockPromotionalBanners: true,
   stripTrackingParams: true,
-  hideRecommendedShortsAndClutter: false,
+  hideRecommendedShortsAndClutter: true,
   distractionFreeWatch: false,
   youtubeApiKey: import.meta.env.VITE_YOUTUBE_API_KEY || '',
   pipedInstances: [

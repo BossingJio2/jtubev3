@@ -10,7 +10,7 @@ function useTrackPlay(item: MediaItem, queueContext: MediaItem[] | undefined, mu
   const { navigate, player, route, settings } = useApp();
   return () => {
     if (player.currentItem?.id === item.id) { playerManager.togglePlayPause(); return; }
-    if (route.name === 'search' && (music || item.kind === 'music')) {
+    if (['search','home','music','explore'].includes(route.name) && (music || item.kind === 'music')) {
       void playerManager.playRadio(item, settings, 'audio');
       return;
     }

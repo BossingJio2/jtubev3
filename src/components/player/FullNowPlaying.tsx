@@ -188,17 +188,7 @@ export const FullNowPlaying: React.FC = () => {
               True Audio-Only Stream • Lower Bandwidth • Web Audio DSP Active
             </div>
           )}
-        </div>
-
-        {/* Right: Controls OR Lyrics */}
-        <div className="w-full min-w-0 space-y-5 self-start">
-          <div className="grid grid-cols-3 border-b border-white/10">{(['player','lyrics','related'] as const).map(t=><button key={t} type="button" onClick={()=>setTab(t)} className={'py-3 text-sm uppercase tracking-wide font-semibold border-b-2 '+(t===tab?'border-current':'border-transparent jtube-muted')}>{t==='player'?'Up next':t}</button>)}</div>
-        {tab === 'related' ? <div className="space-y-1 max-h-[60vh] overflow-auto">{relatedLoading?<p className="jtube-muted text-sm">Loading related tracks…</p>:related.length?related.map(track=><TrackRow key={track.id} item={track} queueContext={related}/>):<p className="jtube-muted text-sm">No related tracks found.</p>}</div> : tab === 'lyrics' ? (
-          <div className="h-[62vh] rounded-2xl jtube-surface border overflow-hidden">
-            <LyricsPanel embedded />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-5 w-full max-w-md mx-auto lg:mx-0">
+          <div className="flex flex-col gap-5 w-full max-w-[460px] mx-auto mt-6">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-2xl sm:text-3xl font-bold leading-tight">{item.title}</h2>
@@ -318,8 +308,19 @@ export const FullNowPlaying: React.FC = () => {
               </select>
             </div>
           </div>
+        </div>
+
+        {/* Up Next, Lyrics and Related */}
+        <div className="w-full min-w-0 space-y-5 self-start">
+          <div className="grid grid-cols-3 border-b border-white/10">{(['player','lyrics','related'] as const).map(t=><button key={t} type="button" onClick={()=>setTab(t)} className={'py-3 text-sm uppercase tracking-wide font-semibold border-b-2 '+(t===tab?'border-current':'border-transparent jtube-muted')}>{t==='player'?'Up next':t}</button>)}</div>
+        {tab === 'related' ? <div className="space-y-1 max-h-[60vh] overflow-auto">{relatedLoading?<p className="jtube-muted text-sm">Loading related tracks…</p>:related.length?related.map(track=><TrackRow key={track.id} item={track} queueContext={related}/>):<p className="jtube-muted text-sm">No related tracks found.</p>}</div> : tab === 'lyrics' ? (
+          <div className="h-[62vh] rounded-2xl jtube-surface border overflow-hidden">
+            <LyricsPanel embedded />
+          </div>
+        ) : (
+          <div className="h-[300px] lg:h-[55vh] overflow-hidden rounded-lg border jtube-surface"><QueueDrawer embedded/></div>
         )}
-        {tab === 'player' && <div className="h-[300px] overflow-hidden rounded-lg border jtube-surface"><QueueDrawer embedded/></div>}
+
         </div>
       </div>
     </div>

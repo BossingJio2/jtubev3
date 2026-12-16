@@ -4,18 +4,20 @@ import { contentRegistry } from '../../services/providers';
 import { useApp } from '../../state/AppContext';
 import type { MediaItem, MediaKind } from '../../types/media';
 import { MediaCard, TrackRow } from '../media/MediaCard';
+import { CatalogResults } from './CatalogResults';
+import { extractPlaylistId } from '../../services/youtubeCatalog';
 
 export const SearchView: React.FC = () => {
   const { route, settings } = useApp();
   const q = route.params.get('q') || '';
-  const [kind, setKind] = useState<MediaKind | 'all'>(route.params.get('kind') === 'video' ? 'video' : 'music');
+  const [kind, setKind] = useState<MediaKind | 'all' | 'playlists' | 'artists'>(extractPlaylistId(q) ? 'playlists' : route.params.get('kind') === 'video' ? 'video' : 'music');
   const [items, setItems] = useState<MediaItem[]>([]);
   const [providersUsed, setProvidersUsed] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => { setKind(route.params.get('kind') === 'video' ? 'video' : 'music'); }, [q, route.params.get('kind')]);
   useEffect(() => {
-    if (!q.trim()) { setItems([]); return; }
+    if (!q.trim() || kind === 'playlists' || kind === 'artists') { setItems([]); setLoading(false); return; }
     let active = true;
     setLoading(true);
     contentRegistry
@@ -51,13 +53,13 @@ export const SearchView: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="w-4 h-4 jtube-muted" />
-          {(['all','music','video','podcast'] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>setKind(k)} className="jtube-chip">{({all:'All',music:'Songs',video:'Videos',podcast:'Podcasts'})[k]}</button>)}
+          {(['all','music','video','playlists','artists','podcast'] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>setKind(k)} className="jtube-chip">{({all:'All',music:'Songs',video:'Videos',playlists:'Playlists',artists:'Artists',podcast:'Podcasts'})[k]}</button>)}
 
           <span className="text-xs jtube-muted">YouTube / Music</span>
         </div>
       </div>
 
-      {loading ? (
+      {kind === 'playlists' || kind === 'artists' ? <CatalogResults key={kind + q} query={q} kind={kind}/> : loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(8)].map((_, idx) => (
             <div key={idx} className="rounded-2xl jtube-surface border p-3 space-y-2 animate-pulse">

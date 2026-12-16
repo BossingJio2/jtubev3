@@ -115,6 +115,7 @@ export function extractYouTubeVideoId(input: string): string | null {
   try {
     const url = new URL(trimmed);
     const host = url.hostname.replace(/^www\./, '');
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
     if (host === 'youtu.be') {
       const id = url.pathname.slice(1).split('/')[0];
       return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;

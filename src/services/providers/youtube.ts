@@ -98,7 +98,7 @@ interface InvidiousVideoItem {
 
 async function searchWithYouTubeDataApi(query: string, apiKey: string, limit = 16, category?: string): Promise<MediaItem[]> {
   const qParam = encodeURIComponent(query);
-  const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${limit}&q=${qParam}${category ? `&videoCategoryId=${encodeURIComponent(category)}` : ''}&key=${encodeURIComponent(apiKey)}`;
+  const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${limit}&q=${qParam}${category ? `&videoCategoryId=${encodeURIComponent(category)}` : ''}&key=${encodeURIComponent(apiKey)}&videoEmbeddable=true&videoSyndicated=true`;
   const searchRes = await fetchJsonWithTimeout<{ items: YouTubeDataSearchItem[] }>(searchUrl, 8000);
   const ids = (searchRes.items || []).map((i) => i.id.videoId).filter(Boolean) as string[];
   if (ids.length === 0) return [];

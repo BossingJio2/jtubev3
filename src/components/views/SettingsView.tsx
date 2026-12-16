@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Database,
   Download,
@@ -32,6 +32,9 @@ export const SettingsView: React.FC = () => {
   } = useApp();
 
   const [ytKeyDraft, setYtKeyDraft] = useState(settings.youtubeApiKey);
+  const [keyStatus, setKeyStatus] = useState('');
+  const [keyTesting, setKeyTesting] = useState(false);
+  useEffect(()=>setYtKeyDraft(settings.youtubeApiKey),[settings.youtubeApiKey]);
   const [pipedDraft, setPipedDraft] = useState(settings.pipedInstances.join('\n'));
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -215,12 +218,13 @@ export const SettingsView: React.FC = () => {
       {/* 3. Privacy & Distraction Management */}
       <section className="jtube-surface border rounded-2xl p-5 space-y-4">
         <h2 className="font-bold text-base flex items-center gap-2">
-          <Shield className="w-4 h-4 jtube-accent-text" /> Privacy, Ad &amp; Distraction Filtering
+          <Shield className="w-4 h-4 jtube-accent-text" /> Privacy &amp; Distraction Filtering
         </h2>
+        <p className="text-xs jtube-muted">JTube adds no advertising of its own. Feed filters hide promotional-looking results and remove tracking parameters. YouTube-controlled in-player ads may still appear; privacy-enhanced embeds do not block them.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[
             { label: 'Incognito Listening (Pause Local History)', key: 'incognitoMode' as const },
-            { label: 'Privacy-Enhanced YouTube No-Cookie Embeds & Ad Filter', key: 'adAndDistractionFilter' as const },
+            { label: 'Privacy-enhanced YouTube embeds (not ad blocking)', key: 'adAndDistractionFilter' as const },
             { label: 'Filter Promotional & Sponsored Feed Clutter', key: 'blockPromotionalBanners' as const },
             { label: 'Strip Tracking Parameters (utm_, fbclid, si) from Links', key: 'stripTrackingParams' as const },
             { label: 'Hide Short-Form Clutter (#shorts) from Feeds', key: 'hideRecommendedShortsAndClutter' as const },
@@ -267,7 +271,13 @@ export const SettingsView: React.FC = () => {
           >
             Save Key
           </button>
+          <button type="button" disabled={keyTesting || !ytKeyDraft.trim()} className="px-4 py-2 rounded-xl jtube-surface-2 border text-xs font-semibold" onClick={async()=>{
+            setKeyTesting(true);setKeyStatus('Testing connection…');
+            try { const p=new URLSearchParams({part:'id',id:'jNQXAC9IVRw',key:ytKeyDraft.trim()});const res=await fetch('https://www.googleapis.com/youtube/v3/videos?'+p,{signal:AbortSignal.timeout(8000)});setKeyStatus(res.ok?'API connection successful. Save Key to enable it.':'API request rejected ('+res.status+'). Check restrictions, quota and API enablement.'); }
+            catch {setKeyStatus('Connection failed. Check your network.');} finally {setKeyTesting(false);}
+          }}>{keyTesting?'Testing…':'Test Key'}</button>
         </div>
+        {keyStatus && <p role="status" className="text-xs jtube-muted">{keyStatus}</p>}
 
         <div className="space-y-1.5">
           <label className="text-xs jtube-muted block">Piped Public API Endpoints (one URL per line, automatic failover):</label>
