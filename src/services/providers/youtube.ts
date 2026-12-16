@@ -350,7 +350,7 @@ export const youtubeProvider: ContentProvider = {
                 provider: 'youtube' as const,
                 providerId: vid,
                 youtubeId: vid,
-                kind: kind === 'music' ? ('music' as const) : ('video' as const),
+                kind: 'video' as const,
                 title: sanitizeMediaText(item.title, 180),
                 artistOrChannel: sanitizeMediaText(item.uploaderName, 120),
                 duration: item.duration || 0,
