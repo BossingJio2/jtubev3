@@ -1,6 +1,5 @@
 import type { AppSettings, MediaItem, PlaybackMode, RepeatMode, SavedPlaybackSession } from '../types/media';
 import { audioEngine } from './audioEngine';
-import { resolveArchiveStreams } from './providers/archive';
 import { resolveYouTubeDetails } from './providers/youtube';
 import { buildYouTubeEmbedOrigin } from './privacyFilter';
 
@@ -333,12 +332,11 @@ class PersistentPlayerManager {
       autoplay?: boolean;
     }
   ): Promise<void> {
+    if (item.provider !== 'youtube') return;
     const autoplay = options?.autoplay ?? true;
-    const queue = options?.queue ?? (this.state.queue.some((q) => q.id === item.id) ? this.state.queue : [item, ...this.state.queue]);
-    const queueIndex =
-      options?.queueIndex !== undefined
-        ? options.queueIndex
-        : Math.max(0, queue.findIndex((q) => q.id === item.id));
+    const queue = (options?.queue ?? (this.state.queue.some(q => q.id === item.id) ? this.state.queue : [item, ...this.state.queue])).filter(q => q.provider === 'youtube');
+    if (!queue.some(q => q.id === item.id)) queue.unshift(item);
+    const queueIndex = Math.max(0, queue.findIndex(q => q.id === item.id));
 
     const targetMode: PlaybackMode =
       options?.preferredMode ??
@@ -363,26 +361,9 @@ class PersistentPlayerManager {
 
     this.onTrackProgressCallback?.(item, options?.startTime ?? 0, 0);
 
-    // Enrich missing stream URLs dynamically (Archive metadata or Piped YouTube streams)
+    // Enrich missing stream URLs dynamically (YouTube metadata or streams)
     let enriched = { ...item };
-    if (item.provider === 'archive' && !item.audioStreamUrl && !item.videoStreamUrl) {
-      try {
-        const resolved = await resolveArchiveStreams(item.providerId);
-        enriched = {
-          ...enriched,
-          audioStreams: resolved.audioStreams,
-          videoStreams: resolved.videoStreams,
-          audioStreamUrl: resolved.audioStreams[0]?.url,
-          videoStreamUrl: resolved.videoStreams[0]?.url,
-          duration: enriched.duration || resolved.duration,
-          description: enriched.description || resolved.description,
-          supportsTrueAudioOnly: resolved.audioStreams.length > 0,
-          supportsWebAudioDsp: true,
-        };
-      } catch {
-        // Handle below
-      }
-    } else if (item.provider === 'youtube' && item.youtubeId && !item.audioStreamUrl && this.settings) {
+    if (item.provider === 'youtube' && item.youtubeId && !item.audioStreamUrl && this.settings) {
       try {
         const details = await resolveYouTubeDetails(item.youtubeId, this.settings);
         enriched = {
@@ -459,7 +440,7 @@ class PersistentPlayerManager {
       return;
     }
 
-    // Case 2: Video Mode with direct HTML5 video stream (Internet Archive / Local MP4 / Piped direct stream)
+    // Case 2: Video Mode with direct HTML5 video stream (YouTube direct stream)
     if (mode === 'video' && item.videoStreamUrl && this.videoEl) {
       this.videoEl.crossOrigin = item.isLocal ? null : 'anonymous';
       this.videoEl.src = item.videoStreamUrl;
@@ -500,7 +481,7 @@ class PersistentPlayerManager {
       return;
     }
 
-    // Case 4: Fallback if user requested Video mode on an audio-only track (Audius/MP3)
+    // Case 4: Fallback if user requested Video mode on an YouTube audio stream
     if (item.audioStreamUrl && this.audioEl) {
       this.audioEl.crossOrigin = item.isLocal ? null : 'anonymous';
       this.audioEl.src = item.audioStreamUrl;
@@ -768,6 +749,7 @@ class PersistentPlayerManager {
   }
 
   addToQueue(item: MediaItem, playNext = false): void {
+    if (item.provider !== 'youtube') return;
     const queue = [...this.state.queue];
     if (playNext && this.state.queueIndex >= 0) {
       queue.splice(this.state.queueIndex + 1, 0, item);
@@ -909,6 +891,9 @@ class PersistentPlayerManager {
   }
 
   restoreSession(session: SavedPlaybackSession): void {
+    if (session.currentItem?.provider !== 'youtube') return;
+    const queue = (session.queue || [session.currentItem]).filter(i => i.provider === 'youtube');
+    session = { ...session, queue, queueIndex: Math.max(0, queue.findIndex(i => i.id === session.currentItem?.id)) };
     if (!session.currentItem) return;
     this.updateState({
       currentItem: session.currentItem,

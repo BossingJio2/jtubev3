@@ -42,7 +42,7 @@ export const MusicHomeView: React.FC = () => {
 
   const startRadio = async (label: string, query: string) => {
     showToast(`Starting ${label} Radio...`);
-    const res = await contentRegistry.search(query, 'music', settings, 'audius');
+    const res = await contentRegistry.search(query, 'music', settings, 'youtube');
     const pool = res.items.length ? res.items : tracks;
     if (pool.length > 0) {
       playerManager.playItem(pool[0], { queue: pool, queueIndex: 0, preferredMode: 'audio' });

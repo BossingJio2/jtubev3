@@ -75,7 +75,6 @@ interface AppContextValue {
   toggleSubscription: (profile: Omit<ChannelOrArtistProfile, 'items' | 'albums'>) => Promise<boolean>;
   clearHistory: () => Promise<void>;
   restoreSavedSession: () => void;
-  importLocalFiles: (files: FileList) => MediaItem[];
   refreshLibrary: () => Promise<void>;
 
   // UI overlays & modes
@@ -158,12 +157,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       dbService.getWatchLater(),
       dbService.getSubscriptions(),
     ]);
-    setPlaylists(pls);
+    setPlaylists(pls.map(p => ({ ...p, items: p.items.filter(i => i.provider === 'youtube') })));
     setFolders(fld);
-    setHistory(hist);
-    setLiked(lk);
-    setWatchLater(wl);
-    setSubscriptions(subs);
+    setHistory(hist.filter(h => h.item.provider === 'youtube'));
+    setLiked(lk.filter(i => i.provider === 'youtube'));
+    setWatchLater(wl.filter(i => i.provider === 'youtube'));
+    setSubscriptions(subs.filter(s => s.provider === 'youtube'));
   }, []);
 
   // Boot: load IndexedDB state, register SW, bind PlayerManager
@@ -197,7 +196,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       });
 
-      if (loadedSettings.restoreLastSession && lastSession?.currentItem) {
+      if (loadedSettings.restoreLastSession && lastSession?.currentItem?.provider === 'youtube') {
         setSavedSessionAvailable(lastSession);
       }
 
@@ -475,38 +474,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Restored your previous session.');
   }, [savedSessionAvailable, showToast]);
 
-  const importLocalFiles = useCallback(
-    (files: FileList): MediaItem[] => {
-      const imported: MediaItem[] = [];
-      for (const file of Array.from(files)) {
-        const url = URL.createObjectURL(file);
-        const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mkv|mov)$/i.test(file.name);
-        const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
-        const item: MediaItem = {
-          id: `local:${cleanTitle}:${file.size}`,
-          provider: 'local',
-          providerId: file.name,
-          kind: isVideo ? 'video' : 'music',
-          title: cleanTitle,
-          artistOrChannel: 'Local Device File',
-          duration: 0,
-          thumbnail: '',
-          audioStreamUrl: isVideo ? undefined : url,
-          videoStreamUrl: isVideo ? url : undefined,
-          isLocal: true,
-          supportsWebAudioDsp: true,
-          supportsTrueAudioOnly: !isVideo,
-        };
-        imported.push(item);
-      }
-      if (imported.length > 0) {
-        playerManager.playItem(imported[0], { queue: imported, queueIndex: 0, preferredMode: imported[0].kind === 'video' ? 'video' : 'audio' });
-        showToast(`Loaded ${imported.length} local media file(s)`);
-      }
-      return imported;
-    },
-    [showToast]
-  );
 
   const triggerInstall = useCallback(async () => {
     if (!installPrompt) return;
@@ -552,7 +519,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleSubscription,
       clearHistory,
       restoreSavedSession,
-      importLocalFiles,
       refreshLibrary,
       sidebarCollapsed,
       setSidebarCollapsed,
@@ -585,7 +551,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       route, navigate, player, settings, updateSettings, resetSettings, dspConfig, updateDspConfig, customPresets,
       saveCustomPreset, playlists, folders, history, liked, watchLater, subscriptions, savedSessionAvailable,
       createPlaylist, updatePlaylist, deletePlaylist, addItemToPlaylist, createFolder, deleteFolder, toggleLike,
-      toggleWatchLater, toggleSubscription, clearHistory, restoreSavedSession, importLocalFiles, refreshLibrary,
+      toggleWatchLater, toggleSubscription, clearHistory, restoreSavedSession, refreshLibrary,
       sidebarCollapsed, commandPaletteOpen, nowPlayingOpen, queueOpen, lyricsOpen, theaterMode, floatingMiniVideo,
       sleepModalOpen, playlistPickerItem, shareItem, installPrompt, triggerInstall, swRegistration, applyUpdate,
       toastMessage, showToast,

@@ -243,11 +243,11 @@ export const SettingsView: React.FC = () => {
       {/* 4. Content Providers & Optional YouTube Data API v3 Key */}
       <section className="jtube-surface border rounded-2xl p-5 space-y-4">
         <h2 className="font-bold text-base flex items-center gap-2">
-          <KeyRound className="w-4 h-4 jtube-accent-text" /> Content Providers &amp; Optional YouTube API Key
+          <KeyRound className="w-4 h-4 jtube-accent-text" /> YouTube Source &amp; API Key
         </h2>
         <p className="text-xs jtube-muted">
-          Audius, Internet Archive, LRCLIB Lyrics, iTunes Metadata, and direct YouTube IFrame playback work with zero keys.
-          Optionally provide your own Google Cloud YouTube Data API v3 key (stored only in your browser’s IndexedDB) for guaranteed YouTube search &amp; trending quotas.
+          YouTube is the only media source. Direct links can play without an API key; search and discovery depend on available YouTube endpoints. LRCLIB remains an optional lyrics service.
+          Optionally provide your own Google Cloud YouTube Data API v3 key (stored only in your browser’s IndexedDB) for official YouTube search &amp; trending within your API quota.
         </p>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
@@ -396,7 +396,7 @@ export const SettingsView: React.FC = () => {
             <Info className="w-4 h-4 text-sky-400" /> Honest Platform &amp; Source Compatibility Summary
           </div>
           <ul className="space-y-1 jtube-muted">
-            <li><strong>Fully Supported:</strong> Audius &amp; Internet Archive &amp; Local Media (true audio-only, 10-band Web Audio DSP, live FFT spectrum, background playback, Media Session lock-screen controls), LRCLIB synced lyrics, IndexedDB library/playlists, offline app shell.</li>
+            <li><strong>Supported:</strong> YouTube playback, LRCLIB lyrics, IndexedDB library/playlists and offline app shell.</li>
             <li><strong>Partially Supported (Browser/Provider Limits):</strong> YouTube IFrame playback (official embed; cross-origin sandbox restricts Web Audio EQ &amp; independent audio-only bandwidth savings; mobile background YouTube IFrame playback depends on OS browser policies; Picture-in-Picture &amp; background audio work best with direct audio streams).</li>
             <li><strong>Keyboard Shortcuts:</strong> Space (Play/Pause), N (Next), P (Prev), M (Mute), A (Audio/Video), T (Theater), Ctrl+K (Command Palette), Arrow Left/Right (Seek 5s).</li>
           </ul>
